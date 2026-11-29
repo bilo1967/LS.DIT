@@ -74,5 +74,5 @@ test("reset clears transcript without affecting later segments",()=>{
 test("newline does not create a sentence boundary or force uppercase",()=>{
   const a=create();
   assert.equal(a.push("una riga a capo ancora minuscolo"),"Una riga\nancora minuscolo");
-  assert.equal(a.push(". poi un punto fermo"),"Una riga\nancora minuscolo. Poi un punto fermo");
+  assert.equal(a.push(". poi un esempio"),"Una riga\nancora minuscolo. Poi un esempio");
 });
