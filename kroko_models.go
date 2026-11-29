@@ -140,8 +140,7 @@ func krokoDownloadAndPrepare(baseDir string, model krokoCommunityModel, progress
   return "",fmt.Errorf("SHA-256 del modello Kroko errato: %s",actual)
  }
  if err:=unpackKrokoCommunity(archive,stage);err!=nil{return "",err}
- if err:=os.WriteFile(filepath.Join(stage,".sha256"),[]byte(model.SHA256+"
-"),0600);err!=nil{return "",err}
+ if err:=os.WriteFile(filepath.Join(stage,".sha256"),[]byte(model.SHA256+"\n"),0600);err!=nil{return "",err}
  // Do not retain the downloaded container (about 156 MB) in the cache.
  if err:=os.Remove(archive);err!=nil{return "",err}
  // An invalid/incomplete previous cache can be replaced. No running recognizer
