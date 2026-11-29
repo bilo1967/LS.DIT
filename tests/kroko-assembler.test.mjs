@@ -61,7 +61,7 @@ test("isolated punctuation and ellipsis stay attached to previous words",()=>{
  const b=newAssembler();
  b.push(" concludo");
  b.push(". Ricomincio");
- assert.match(b.flush(),/concludo\. Ricomincio/u);
+ assert.match(b.flush(),/Concludo\. Ricomincio/u);
 });
 
 test("raw buffering never changes whitespace before rendering",()=>{
