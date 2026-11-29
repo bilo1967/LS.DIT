@@ -1,6 +1,6 @@
 // Assembles native Kroko final segments using the original token whitespace.
 // Hold the last word and incomplete spoken commands for the next segment.
-import { applyVoiceCommands, normalizeVoiceCommands, normalizeKrokoEllipsis, reviewPunctuation } from "./voice-format.js";
+import { normalizeVoiceCommands, normalizeKrokoEllipsis, reviewPunctuation } from "./voice-format.js";
 
 const WORD = /[\p{L}\p{N}]+/gu;
 const LEFT_PUNCTUATION = /[.,;:!?][ \t]*$/u;
@@ -76,12 +76,15 @@ export function krokoReplaceCommands(raw, commands) {
     text=text.replace(new RegExp("[.,;:!?][ \\t]*"+literal,"gu"),marker)
       .replace(new RegExp(literal+"[ \\t]*[.,;:!?]","gu"),marker);
   }
-  for(const {marker,spoken} of markers) text=text.replaceAll(marker,spoken);
-  return applyVoiceCommands(text,rules);
+  // Replace protected markers directly: re-matching spoken keywords would fail
+  // when removal of the preceding comma also removes the word separator.
+  for(const {marker,replacement} of markers) text=text.replaceAll(marker,replacement);
+  return text.replace(/#M[ \t]*([a-zà-ÿ])/giu,
+    (_,letter)=>letter.toLocaleUpperCase("it-IT"));
 }
 
 function reviewKrokoText(text) {
-  let value=reviewPunctuation(text);
+  let value=reviewPunctuation(text).replace(/^[ \t]+/u,"");
   value=value.replace(/(^|\n)([ \t]*)([a-zà-ÿ])/giu,
     (_,prefix,spaces,letter)=>prefix+spaces+letter.toLocaleUpperCase("it-IT"));
   return value;
