@@ -23,6 +23,7 @@ on:
 
 permissions:
   contents: read
+  statuses: write
 
 jobs:
   build:
@@ -54,6 +55,8 @@ jobs:
           if (!(Test-Path 'sherpa-onnx-c-api.dll')) { throw 'Sherpa DLLs missing' }
       - name: Run Go tests
         shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           go test ./... 2>&1 | Tee-Object -FilePath go-test-output.txt
           $code = $LASTEXITCODE
@@ -62,6 +65,12 @@ jobs:
             '~~~' | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY
             Get-Content go-test-output.txt | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY
             '~~~' | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY
+            $lines = Get-Content go-test-output.txt | Where-Object { $_ -match "go:|\\.go:|FAIL|error:" } | Select-Object -First 3
+            $description = (($lines -join " | ") -replace '[\r\n]', ' ')
+            if (!$description) { $description = "Go test exit code $code" }
+            if ($description.Length -gt 130) { $description = $description.Substring(0,130) }
+            $body = @{ state="error"; context="kroko-go-tests"; description=$description } | ConvertTo-Json
+            Invoke-RestMethod -Uri "https://api.github.com/repos/$env:GITHUB_REPOSITORY/statuses/$env:GITHUB_SHA" -Method Post -Headers @{ Authorization="Bearer $env:GITHUB_TOKEN"; "X-GitHub-Api-Version"="2022-11-28" } -Body $body -ContentType "application/json" | Out-Null
             exit $code
           }
       - name: Generate Windows icon resources
