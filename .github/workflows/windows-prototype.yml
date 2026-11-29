@@ -70,9 +70,25 @@ jobs:
         if: github.ref_name == 'experiment/kroko-64l'
         shell: pwsh
         run: |
-          $base = 'https://github.com/bilo1967/SA.DIT/releases/download/kroko-pro-runtime-1.12.9-windows-x64'
-          Invoke-WebRequest -Uri "$base/Kroko-Pro-Windows-runtime-1.12.9.tar.gz" -OutFile kroko-pro.tar.gz
-          Invoke-WebRequest -Uri "$base/Kroko-Pro-Windows-runtime-1.12.9.tar.gz.sha256" -OutFile kroko-pro.tar.gz.sha256
+          # Require the loopback-only runtime, never the old LAN-facing executable.
+          $base = 'https://github.com/bilo1967/SA.DIT/releases/download/kroko-pro-runtime-1.12.9-windows-x64-loopback'
+          $archive = 'Kroko-Pro-Windows-runtime-1.12.9-loopback.tar.gz'
+          # The matching runtime is built by a separate workflow and may still
+          # be publishing when this application build reaches the packaging step.
+          $downloaded = $false
+          for ($i = 0; $i -lt 30; $i++) {
+            try {
+              Invoke-WebRequest -Uri "$base/$archive" -OutFile kroko-pro.tar.gz -ErrorAction Stop
+              Invoke-WebRequest -Uri "$base/$archive.sha256" -OutFile kroko-pro.tar.gz.sha256 -ErrorAction Stop
+              $downloaded = $true
+              break
+            } catch {
+              if ($i -eq 29) { throw "Loopback-only Kroko Pro runtime release not available: $_" }
+              Write-Host 'Loopback Kroko runtime not published yet; retrying...'
+              Start-Sleep -Seconds 15
+            }
+          }
+          if (!$downloaded) { throw 'Kroko Pro loopback runtime unavailable' }
           $expected = (Get-Content kroko-pro.tar.gz.sha256 -Raw).Trim().Split(' ')[0].ToLowerInvariant()
           $actual = (Get-FileHash kroko-pro.tar.gz -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($actual -ne $expected) { throw 'Kroko Pro runtime checksum mismatch' }
