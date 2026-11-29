@@ -114,14 +114,16 @@ async function saveDialog(event) {
     signaling = next;
     app.setSignaling(signaling);
     const chosenDevice = $("settingsDevice").value;
+    const oldMicrophone = preferences.interpreterMicrophoneId || "";
+    const chosenMicrophone = $("settingsMicrophone").value;
     const previousModel = preferences.krokoModel || "64";
     const chosenModel = $("settingsKrokoModel").value;
     await savePrefs(app.getRole() === "room"
       ? {inputDeviceId:chosenDevice}
-      : {outputDeviceId:chosenDevice, interpreterMicrophoneId:$("settingsMicrophone").value, krokoModel:$("settingsKrokoModel").value});
-    if (app.getRole() === "interpreter") await app.setInterpreterMicrophone($("settingsMicrophone").value);
+      : {outputDeviceId:chosenDevice, interpreterMicrophoneId:chosenMicrophone, krokoModel:$("settingsKrokoModel").value});
+    if (app.getRole() === "interpreter") await app.setInterpreterMicrophone(chosenMicrophone);
     app.chooseDevice(chosenDevice);
-    if (app.getRole() === "interpreter" && previousModel !== chosenModel && app.isKrokoActive())
+    if (app.getRole() === "interpreter" && previousModel !== chosenModel && app.isKrokoActive() && oldMicrophone === chosenMicrophone)
       app.log("Per usare il modello che hai selezionato devi interrompere e riavviare il riconoscimento");
     $("settingsDialog").close();
     app.log("Impostazioni salvate. Le impostazioni di rete valgono dalla prossima connessione.");

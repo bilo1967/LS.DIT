@@ -25,8 +25,8 @@ function makeRecognizer(commands=[]) {
   ...ui, getCommands:()=>commands, log: (...args)=>lines.push(args),
   onTranscript: packet=>messages.push(packet)
  });
- const receive=(type,text)=>stream.onmessage({
-  data:new TextEncoder().encode(JSON.stringify({type,text}))
+ const receive=(type,text,extra={})=>stream.onmessage({
+  data:new TextEncoder().encode(JSON.stringify({type,text,...extra}))
  });
  return {speech,receive,messages,lines,ui};
 }
@@ -113,5 +113,19 @@ test("split command revises previously transmitted subtitle snapshot",async()=>{
  const next=r.messages.at(-1);
  assert.equal(next.final,"Riga da mandare\nDopo");
  assert(next.revision>previous.revision);
+ r.speech.stop();
+});
+
+test("Kroko download and ready packets report the selected model",async()=>{
+ const r=makeRecognizer();
+ await r.speech.start();
+ r.receive("download","",{phase:"start",model:"128",bytes:0});
+ assert(r.lines.some(row=>row[0]==="Scaricamento modello Kroko 128-L ..."));
+ r.receive("download","",{phase:"progress",model:"128",bytes:10485760});
+ assert.match(r.ui.status.textContent,/10 MB/u);
+ r.receive("download","",{phase:"complete",model:"128",bytes:160000000});
+ assert(r.lines.some(row=>row[0]==="Modello Kroko 128-L scaricato"));
+ r.receive("ready","",{model:"128",loadMs:123});
+ assert(r.lines.some(row=>row[0]==="Kroko pronto (modello 128-L caricato)"));
  r.speech.stop();
 });
