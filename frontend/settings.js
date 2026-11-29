@@ -56,10 +56,14 @@ async function showSettings() {
   $("iceRows").replaceChildren();
   for (const server of signaling.iceServers || []) addICE(server);
   await updateDeviceOptions();
-  $("settingsKrokoRow").hidden = app.getRole() !== "interpreter";
+  $("settingsModelsFieldset").hidden = app.getRole() !== "interpreter";
   $("settingsKrokoModel").value = preferences.krokoModel || "64";
   $("settingsError").textContent = "";
   $("settingsDialog").showModal();
+}
+
+function microphoneIcon() {
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg>';
 }
 
 function headphonesIcon() {
@@ -77,6 +81,7 @@ async function updateDeviceOptions() {
   // The interpreter has two independent devices: floor playback and Kroko capture.
   const microphoneRow = $("settingsMicrophoneRow");
   microphoneRow.hidden = !interpreter;
+  $("settingsMicrophoneLabel").innerHTML = microphoneIcon() + "Microfono";
   if (interpreter) {
     const microphone = $("settingsMicrophone");
     const selected = microphone.value || preferences.interpreterMicrophoneId || "";
@@ -109,11 +114,15 @@ async function saveDialog(event) {
     signaling = next;
     app.setSignaling(signaling);
     const chosenDevice = $("settingsDevice").value;
+    const previousModel = preferences.krokoModel || "64";
+    const chosenModel = $("settingsKrokoModel").value;
     await savePrefs(app.getRole() === "room"
       ? {inputDeviceId:chosenDevice}
       : {outputDeviceId:chosenDevice, interpreterMicrophoneId:$("settingsMicrophone").value, krokoModel:$("settingsKrokoModel").value});
     if (app.getRole() === "interpreter") await app.setInterpreterMicrophone($("settingsMicrophone").value);
     app.chooseDevice(chosenDevice);
+    if (app.getRole() === "interpreter" && previousModel !== chosenModel && app.isKrokoActive())
+      app.log("Per usare il modello che hai selezionato devi interrompere e riavviare il riconoscimento");
     $("settingsDialog").close();
     app.log("Impostazioni salvate. Le impostazioni di rete valgono dalla prossima connessione.");
   } catch (err) {

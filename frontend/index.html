@@ -77,17 +77,21 @@
         <select id="settingsDevice"><option value="">Predefinito</option></select>
       </div>
       <div class="settings-device-row" id="settingsMicrophoneRow" hidden>
-        <label for="settingsMicrophone">Microfono</label>
+        <label for="settingsMicrophone" id="settingsMicrophoneLabel">Microfono</label>
         <select id="settingsMicrophone"><option value="">Predefinito</option></select>
       </div>
-      <div class="settings-device-row" id="settingsKrokoRow" hidden>
+
+    </fieldset>
+    <fieldset class="settings-models" id="settingsModelsFieldset" hidden>
+      <legend>Modelli</legend>
+      <div class="settings-device-row">
         <label for="settingsKrokoModel">Modello Kroko</label>
         <select id="settingsKrokoModel">
           <option value="64">Italiano Community 64-L (rapido)</option>
           <option value="128">Italiano Community 128-L</option>
         </select>
-        <small>Download automatico al primo utilizzo (~156 MB).</small>
       </div>
+      <small>Il modello viene scaricato da Hugging Face al primo utilizzo (~156 MB).</small>
     </fieldset>
     <fieldset class="settings-signaling"><legend>Signaling PeerJS</legend>
       <div class="settings-grid">

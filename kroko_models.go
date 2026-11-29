@@ -98,7 +98,7 @@ func unpackKrokoCommunity(archive, dest string) error {
  return nil
 }
 
-func krokoDownloadAndPrepare(baseDir string, model krokoCommunityModel, progress func(int64)) (string,error) {
+func krokoDownloadAndPrepare(baseDir string, model krokoCommunityModel, progress func(string,int64)) (string,error) {
  dir:=filepath.Join(baseDir,"models","kroko-it","community-"+model.ID)
  if krokoCacheValid(dir,model) {return dir,nil}
  parent:=filepath.Dir(dir)
@@ -108,6 +108,7 @@ func krokoDownloadAndPrepare(baseDir string, model krokoCommunityModel, progress
  defer os.RemoveAll(stage)
  archive:=filepath.Join(stage,"model.data")
  url:="https://huggingface.co/Banafo/Kroko-ASR/resolve/main/"+model.Filename
+ if progress!=nil{progress("start",0)}
  client:=&http.Client{Timeout:15*time.Minute}
  response,err:=client.Get(url)
  if err!=nil{return "",fmt.Errorf("download Kroko: %w",err)}
@@ -127,7 +128,7 @@ func krokoDownloadAndPrepare(baseDir string, model krokoCommunityModel, progress
    if count>krokoMaxArchiveBytes {copyErr=errors.New("archivio Kroko troppo grande");break}
    if _,copyErr=out.Write(buf[:n]);copyErr!=nil{break}
    if _,copyErr=hash.Write(buf[:n]);copyErr!=nil{break}
-   if progress!=nil && time.Since(lastProgress)>=time.Second {progress(count);lastProgress=time.Now()}
+   if progress!=nil && time.Since(lastProgress)>=time.Second {progress("progress",count);lastProgress=time.Now()}
   }
   if readErr==io.EOF{break}
   if readErr!=nil{copyErr=readErr;break}
@@ -149,5 +150,6 @@ func krokoDownloadAndPrepare(baseDir string, model krokoCommunityModel, progress
   if err:=os.RemoveAll(dir);err!=nil{return "",err}
   if err:=os.Rename(stage,dir);err!=nil{return "",err}
  }
+ if progress!=nil{progress("complete",count)}
  return dir,nil
 }

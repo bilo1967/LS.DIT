@@ -30,3 +30,7 @@ Le funzionalita' sperimentali possono subire modifiche.
 - Selezione modelli Community 64-L e 128-L nel Setup.
 - Download on demand da Hugging Face con verifica SHA-256 e cache separata.
 - Pacchetto Windows senza pesi di riconoscimento incorporati.
+
+- Setup: scelta del modello in una sezione dedicata, microfono allineato alle cuffie.
+- Log download modello e conferma caricamento, avviso quando si cambia modello
+  durante il riconoscimento (efficace al successivo avvio).

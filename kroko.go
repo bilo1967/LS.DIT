@@ -66,8 +66,8 @@ func registerKrokoStream(app *application.App) {
   }
   model,err:=krokoModelForID(prefs.KrokoModel)
   if err!=nil{_=conn.SendJSON(map[string]string{"type":"error","message":err.Error()});return}
-  modelDir,err:=krokoDownloadAndPrepare(filepath.Dir(executable),model,func(bytes int64){
-   _=conn.SendJSON(map[string]any{"type":"download","model":model.ID,"bytes":bytes})
+  modelDir,err:=krokoDownloadAndPrepare(filepath.Dir(executable),model,func(phase string, bytes int64){
+   _=conn.SendJSON(map[string]any{"type":"download","phase":phase,"model":model.ID,"bytes":bytes})
   })
   if err!=nil {
    _=conn.SendJSON(map[string]string{"type":"error","message":fmt.Sprintf("Modello Kroko %s: %v",model.ID,err)})
@@ -102,7 +102,7 @@ func registerKrokoStream(app *application.App) {
   defer sherpa.DeleteOnlineStream(stream)
   loadMs := time.Since(loadStarted).Milliseconds()
   _ = appendKrokoDebug("model-ready", map[string]any{"loadMs": loadMs})
-  _ = conn.SendJSON(map[string]any{"type":"ready","loadMs":loadMs})
+  _ = conn.SendJSON(map[string]any{"type":"ready","loadMs":loadMs,"model":model.ID})
   last := ""
   var firstAudioAt time.Time
   firstResultLogged := false

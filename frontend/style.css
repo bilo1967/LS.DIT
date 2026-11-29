@@ -43,7 +43,10 @@ label{font-size:12px;font-weight:600;color:#516479}h1{font-size:24px;margin:0 0 
 #settingsDialog button{padding:5px 10px}
 .settings-device-row{display:flex;align-items:center;gap:8px}
 .settings-device-row label,.settings-device-row button{flex:none}
-#settingsDevice{flex:1;min-width:0;width:auto;margin:0}
+#settingsDialog #settingsDevice,
+#settingsDialog #settingsMicrophone,
+#settingsDialog #settingsKrokoModel{flex:1 1 0;min-width:0;width:0;margin:0}
+#settingsDialog .settings-models small{display:block;margin:4px 0 0 134px;font-size:11px;color:#52697a}
 #settingsDialog .settings-audio{padding-top:5px;padding-bottom:5px}
 #settingsDialog .settings-audio .settings-device-row{min-height:30px;margin:2px 0}
 .settings-device-row label{display:flex;align-items:center;gap:7px;min-width:126px}

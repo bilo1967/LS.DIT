@@ -54,14 +54,17 @@ export function initKrokoSpeech({button,status={textContent:""},interim={textCon
     if(!desired || socket!==stream) return;
     if(packet.type==="error"){log("Kroko: "+packet.message,"","error");stop();return;}
     if(packet.type==="download"){
-     status.textContent="Download Kroko "+packet.model+"-L: "+Math.round((packet.bytes||0)/1048576)+" MB";
+     const model=String(packet.model ?? "?")+"-L";
+     if(packet.phase==="start") log("Scaricamento modello Kroko "+model+" ...","","info");
+     else if(packet.phase==="complete") log("Modello Kroko "+model+" scaricato","","info");
+     else status.textContent="Download Kroko "+model+": "+Math.round((packet.bytes||0)/1048576)+" MB";
      return;
     }
     if(packet.type==="final"){commit(packet.tokenText ?? packet.text);clearPartial();return;}
     if(packet.type==="interim"){interim.textContent=packet.text;onInterim(packet.text);return;}
     if(packet.type!=="ready" || !loading) return;
     loading=false;show();
-    log("Kroko pronto", "Caricamento modello e stream: " + (packet.loadMs ?? "?") +
+    log("Kroko pronto (modello "+(packet.model ?? "?")+"-L caricato)", "Caricamento modello e stream: " + (packet.loadMs ?? "?") +
       " ms · attesa totale: " + Math.round(performance.now()-sessionStart) + " ms", "info");
     try {
      microphone=await navigator.mediaDevices.getUserMedia({audio:{
