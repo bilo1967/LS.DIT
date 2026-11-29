@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: read
+  statuses: write
 
 jobs:
   runtime:
@@ -25,10 +26,37 @@ jobs:
           git submodule update --init --recursive
           git rev-parse HEAD > upstream-commit.txt
       - name: Build licensed Windows server and runtime
+        id: kroko_build
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           cd upstream-kroko
-          ./build_windows.sh --variant pro
+          set +e
+          ./build_windows.sh --variant pro > ../kroko-build.log 2>&1
+          code=$?
+          set -e
+          tail -n 100 ../kroko-build.log
+          if [ "$code" -ne 0 ]; then
+            echo "### Kroko Pro build failure" >> "$GITHUB_STEP_SUMMARY"
+            echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 60 ../kroko-build.log >> "$GITHUB_STEP_SUMMARY"
+            echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+            python3 - <<'PY'
+          import json,os,re,urllib.request
+          log=open("../kroko-build.log",encoding="utf-8",errors="replace").read().splitlines()
+          trouble=[line.strip() for line in log if re.search(r"error:|fatal:|FAILED|ERROR|No such file|not found|CMake Error|Error response|cannot|permission denied",line,re.I)]
+          description=(trouble[-1] if trouble else (log[-1] if log else "Unknown build failure"))
+          description=re.sub(r"\s+"," ",description)[:130]
+          payload=json.dumps({"state":"error","context":"kroko-pro-build","description":description}).encode()
+          url="https://api.github.com/repos/"+os.environ["GITHUB_REPOSITORY"]+"/statuses/"+os.environ["GITHUB_SHA"]
+          req=urllib.request.Request(url,payload,headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json","Content-Type":"application/json"},method="POST")
+          try:
+           with urllib.request.urlopen(req,timeout=15) as r: print("Diagnostic status:",r.status)
+          except Exception as ex: print("Diagnostic status unavailable:",ex)
+          PY
+            exit "$code"
+          fi
       - name: Collect redistributable runtime binaries
         shell: bash
         run: |
@@ -37,6 +65,14 @@ jobs:
           cp upstream-kroko/upstream-commit.txt kroko-pro-runtime/
           find kroko-pro-runtime -maxdepth 2 -type f -printf '%p %s bytes\n' | sort
           test -n "$(find kroko-pro-runtime -iname '*.exe' -print -quit)"
+      - name: Upload build log for diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kroko-pro-build-log
+          path: kroko-build.log
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         with:
           name: Kroko-Pro-Windows-native-runtime
