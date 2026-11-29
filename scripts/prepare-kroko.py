@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Prepare the pinned CC-BY-SA Kroko Italian Community 128 streaming model."""
+"""Prepare the pinned CC-BY-SA Kroko Italian Community 64 streaming model."""
 from pathlib import Path
 from urllib.request import urlopen
 import hashlib
 import json
 import struct
 
-NAME = "Kroko-IT-Community-128-L-Streaming-001.data"
+NAME = "Kroko-IT-Community-64-L-Streaming-001.data"
 URL = "https://huggingface.co/Banafo/Kroko-ASR/resolve/main/" + NAME
-SHA256 = "5ca623167ca622f2cf4b2f2eecf4442024f7a1ddf98555491424d51c9b5a18d5"
+SHA256 = "e74cd91f89970639476353cfb7ba5044da10e36d8fb99c3a7a41c8b7c253726d"
 DIR = Path("models/kroko-it")
 DIR.mkdir(parents=True, exist_ok=True)
 target = DIR / NAME
