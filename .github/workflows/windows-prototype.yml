@@ -54,7 +54,16 @@ jobs:
           if (!(Test-Path 'sherpa-onnx-c-api.dll')) { throw 'Sherpa DLLs missing' }
       - name: Run Go tests
         shell: pwsh
-        run: go test ./...
+        run: |
+          go test ./... 2>&1 | Tee-Object -FilePath go-test-output.txt
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            "### Go test failure" | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY
+            '~~~' | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY
+            Get-Content go-test-output.txt | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY
+            '~~~' | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY
+            exit $code
+          }
       - name: Generate Windows icon resources
         shell: pwsh
         run: |
