@@ -25,6 +25,10 @@ jobs:
           git checkout --detach f572b3b9494bef692142e05f3e1f0120845109b5
           git submodule update --init --recursive
           git rev-parse HEAD > upstream-commit.txt
+          # xwin 0.6.5 cannot extract the current Win11 SDK 10.0.26100 manifest.
+          # Keep the pinned upstream source untouched; patch only this build copy.
+          sed -i 's/ARG XWIN_VERSION=0\.6\.5/ARG XWIN_VERSION=0.10.0/' Dockerfile.windows
+          grep -F 'ARG XWIN_VERSION=0.10.0' Dockerfile.windows
       - name: Build licensed Windows server and runtime
         id: kroko_build
         shell: bash
