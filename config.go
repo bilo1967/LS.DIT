@@ -31,6 +31,7 @@ type Preferences struct {
 	InputDeviceID string `json:"inputDeviceId"`
 	OutputDeviceID string `json:"outputDeviceId"`
 	InterpreterMicrophoneID string `json:"interpreterMicrophoneId"`
+ KrokoModel string `json:"krokoModel,omitempty"`
 	HideProjectionTitlebar bool `json:"hideProjectionTitlebar"`
 }
 
@@ -91,7 +92,7 @@ func defaultSignaling() SignalingConfig {
 }
 
 func defaultPreferences() Preferences {
-	return Preferences{Role: "interpreter"}
+	return Preferences{Role: "interpreter", KrokoModel: "64"}
 }
 
 func readJSON(file string, value any) error {
@@ -167,11 +168,13 @@ func (*ConfigService) LoadPreferences() (Preferences, error) {
 	if errors.Is(err, os.ErrNotExist) { return p, nil }
 	if p.Role == "project" { p.Role = "interpreter" }
 	if p.Role == "receive" { p.Role = "room" }
+ if p.KrokoModel == "" { p.KrokoModel = "64" }
 	return p, err
 }
 
 // SavePreferences persists the local device and role preferences.
 func (*ConfigService) SavePreferences(p Preferences) error {
 	if p.Role != "interpreter" && p.Role != "room" { return errors.New("ruolo non valido") }
+ if _,err:=krokoModelForID(p.KrokoModel);err!=nil{return err}
 	return saveJSON("preferences.json", p)
 }

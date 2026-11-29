@@ -26,3 +26,7 @@ Versione 2.0 - Kroko native ASR
 - Archivio dell'artifact semplificato: non contiene piu' un secondo ZIP.
 
 Le funzionalita' sperimentali possono subire modifiche.
+
+- Selezione modelli Community 64-L e 128-L nel Setup.
+- Download on demand da Hugging Face con verifica SHA-256 e cache separata.
+- Pacchetto Windows senza pesi di riconoscimento incorporati.

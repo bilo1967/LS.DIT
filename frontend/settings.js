@@ -56,6 +56,8 @@ async function showSettings() {
   $("iceRows").replaceChildren();
   for (const server of signaling.iceServers || []) addICE(server);
   await updateDeviceOptions();
+  $("settingsKrokoRow").hidden = app.getRole() !== "interpreter";
+  $("settingsKrokoModel").value = preferences.krokoModel || "64";
   $("settingsError").textContent = "";
   $("settingsDialog").showModal();
 }
@@ -109,7 +111,7 @@ async function saveDialog(event) {
     const chosenDevice = $("settingsDevice").value;
     await savePrefs(app.getRole() === "room"
       ? {inputDeviceId:chosenDevice}
-      : {outputDeviceId:chosenDevice, interpreterMicrophoneId:$("settingsMicrophone").value});
+      : {outputDeviceId:chosenDevice, interpreterMicrophoneId:$("settingsMicrophone").value, krokoModel:$("settingsKrokoModel").value});
     if (app.getRole() === "interpreter") await app.setInterpreterMicrophone($("settingsMicrophone").value);
     app.chooseDevice(chosenDevice);
     $("settingsDialog").close();

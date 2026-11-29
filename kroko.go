@@ -59,12 +59,19 @@ func registerKrokoStream(app *application.App) {
 
   executable, err := os.Executable()
   if err != nil { _ = conn.SendJSON(map[string]string{"type":"error","message":err.Error()}); return }
-  modelDir := filepath.Join(filepath.Dir(executable), "models", "kroko-it")
-  for _, name := range []string{"encoder.onnx","decoder.onnx","joiner.onnx","tokens.txt"} {
-   if _, err := os.Stat(filepath.Join(modelDir,name)); err != nil {
-    _ = conn.SendJSON(map[string]string{"type":"error","message":fmt.Sprintf("Modello Kroko mancante: %s", name)})
-    return
-   }
+  prefs:=defaultPreferences()
+  if err:=readJSON("preferences.json",&prefs);err!=nil && !errors.Is(err,os.ErrNotExist) {
+   _=conn.SendJSON(map[string]string{"type":"error","message":fmt.Sprintf("Preferenze Kroko: %v",err)})
+   return
+  }
+  model,err:=krokoModelForID(prefs.KrokoModel)
+  if err!=nil{_=conn.SendJSON(map[string]string{"type":"error","message":err.Error()});return}
+  modelDir,err:=krokoDownloadAndPrepare(filepath.Dir(executable),model,func(bytes int64){
+   _=conn.SendJSON(map[string]any{"type":"download","model":model.ID,"bytes":bytes})
+  })
+  if err!=nil {
+   _=conn.SendJSON(map[string]string{"type":"error","message":fmt.Sprintf("Modello Kroko %s: %v",model.ID,err)})
+   return
   }
 
   endpoint, err := loadKrokoConfig()

@@ -52,10 +52,6 @@ jobs:
           $dllDir = Join-Path $modulePath 'lib/x86_64-pc-windows-gnu'
           Copy-Item (Join-Path $dllDir '*.dll') .
           if (!(Test-Path 'sherpa-onnx-c-api.dll')) { throw 'Sherpa DLLs missing' }
-      - name: Download and unpack Italian Kroko community model
-        shell: pwsh
-        run: |
-          python scripts/prepare-kroko.py
       - name: Run Go tests
         shell: pwsh
         run: go test ./...
@@ -74,13 +70,10 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item *.dll dist/
-          New-Item -ItemType Directory -Force dist/models/kroko-it | Out-Null
-          Copy-Item models/kroko-it/* dist/models/kroko-it/
           New-Item -ItemType Directory -Force dist/licenses | Out-Null
           Copy-Item licenses/KROKO-ATTRIBUTION.txt dist/licenses/
           Copy-Item portable/README.txt dist/README.txt
           Copy-Item portable/CHANGES.txt dist/CHANGES.txt
-          if (!(Test-Path dist/models/kroko-it/encoder.onnx)) { throw 'Kroko model missing' }
           if (!(Test-Path dist/README.txt)) { throw 'Portable README missing' }
       - name: Upload portable executable
         uses: actions/upload-artifact@v4

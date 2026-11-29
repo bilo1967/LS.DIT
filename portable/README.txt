@@ -8,7 +8,7 @@ AVVIO RAPIDO
 ------------
 
 1. Estrarre tutti i file dell'archivio in una cartella scrivibile.
-   Non separare SA.DIT.exe dalle DLL e dalla cartella models.
+   Non separare SA.DIT.exe dalle DLL; i modelli si scaricano al primo utilizzo.
 2. Avviare SA.DIT.exe su entrambi i computer.
 3. Selezionare il ruolo Interprete oppure Sala.
 4. Sul computer Interprete scegliere una delle due modalita':
@@ -199,3 +199,17 @@ le condizioni della sua licenza Creative Commons BY-SA.
 Le informazioni di attribuzione sono nella cartella "licenses".
 
 Motore di inferenza sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
+
+
+MODELLI KROKO COMMUNITY
+----------------------
+
+Nel Setup dell'Interprete si puo' scegliere il modello italiano Community
+64-L (predefinito) oppure 128-L. Il download automatico da Hugging Face
+(circa 156 MB) avviene al primo utilizzo, con verifica SHA-256.
+Dopo il download, il riconoscimento funziona senza connessione Internet.
+La cartella del programma deve essere scrivibile. I componenti ONNX
+sono salvati in models\kroko-it\community-64 e community-128.
+Il file .data e' un contenitore dei file ONNX per sherpa-onnx.
+I modelli Pro richiedono un runtime e una licenza separati e non sono
+ancora supportati.

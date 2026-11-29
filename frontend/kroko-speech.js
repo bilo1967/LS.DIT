@@ -53,6 +53,10 @@ export function initKrokoSpeech({button,status={textContent:""},interim={textCon
     try { packet=JSON.parse(new TextDecoder().decode(event.data)); } catch { return; }
     if(!desired || socket!==stream) return;
     if(packet.type==="error"){log("Kroko: "+packet.message,"","error");stop();return;}
+    if(packet.type==="download"){
+     status.textContent="Download Kroko "+packet.model+"-L: "+Math.round((packet.bytes||0)/1048576)+" MB";
+     return;
+    }
     if(packet.type==="final"){commit(packet.tokenText ?? packet.text);clearPartial();return;}
     if(packet.type==="interim"){interim.textContent=packet.text;onInterim(packet.text);return;}
     if(packet.type!=="ready" || !loading) return;
