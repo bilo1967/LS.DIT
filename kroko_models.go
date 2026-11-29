@@ -136,7 +136,7 @@ func krokoDownloadAndPrepare(baseDir string, model krokoCommunityModel, progress
  closeErr:=out.Close()
  if copyErr!=nil{return "",copyErr}
  if closeErr!=nil{return "",closeErr}
- if progress!=nil{progress(count)}
+ if progress!=nil{progress("progress",count)}
  if actual:=hex.EncodeToString(hash.Sum(nil));actual!=model.SHA256 {
   return "",fmt.Errorf("SHA-256 del modello Kroko errato: %s",actual)
  }
