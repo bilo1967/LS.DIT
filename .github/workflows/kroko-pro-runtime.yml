@@ -29,6 +29,12 @@ jobs:
           # Keep the pinned upstream source untouched; patch only this build copy.
           sed -i 's/ARG XWIN_VERSION=0\.6\.5/ARG XWIN_VERSION=0.10.0/' Dockerfile.windows
           grep -F 'ARG XWIN_VERSION=0.10.0' Dockerfile.windows
+          # The pinned upstream OpenSSL installer versions were rotated out.
+          # Use an official currently published MSI and verify its hash.
+          sed -i 's/for v in 3_6_2 3_6_1 3_5_4 3_5_3/for v in 3_6_5/' Dockerfile.windows
+          # Require the official SHA-256 before invoking msiextract.
+          sed -i '/&& msiextract -C \/tmp\/openssl-msi openssl.msi/i\ && echo "002aa8442484cadb4e78841e67671f91a1eda78a63cf0837221dd33b726edff0  openssl.msi" | sha256sum -c - \\' Dockerfile.windows
+          grep -F 'for v in 3_6_5' Dockerfile.windows
       - name: Build licensed Windows server and runtime
         id: kroko_build
         shell: bash
