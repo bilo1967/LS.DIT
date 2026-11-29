@@ -222,7 +222,6 @@ Nel Setup dell'Interprete selezionare Italiano Pro 32-L e inserire la
 propria chiave Kroko di 64 caratteri. Il modello .data viene scaricato
 alla prima esecuzione da download.kroko.ai in models\\kroko-it\\pro-32.
 L'inferenza e' locale e usa il runtime in kroko-pro\\.
-Durante la prova, il server WebSocket Kroko ascolta anche sulla rete:
-verificare che Windows Firewall blocchi le connessioni in ingresso al
-processo kroko-onnx-online-websocket-server.exe.
+Il runtime Pro fornito con questa versione ascolta soltanto su
+127.0.0.1, senza esporre il WebSocket alla rete locale.
 Non pubblicare config\\kroko-pro.key, ne' condividere la propria chiave.

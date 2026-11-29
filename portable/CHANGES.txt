@@ -38,3 +38,6 @@ Le funzionalita' sperimentali possono subire modifiche.
 - Supporto sperimentale al modello Kroko Pro 32-L con download al primo uso.
 - Runtime Kroko Pro e relative DLL disponibili nel portable sperimentale.
 - Campo chiave Pro separato dalle preferenze, inferenza locale.
+
+- Kroko Pro: avvio del processo senza finestra CMD, log delle fasi di caricamento.
+- Nuovo runtime Pro limitato a 127.0.0.1, senza apertura di porte LAN.

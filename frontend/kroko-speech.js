@@ -57,6 +57,11 @@ export function initKrokoSpeech({button,status={textContent:""},interim={textCon
      const model=String(packet.model ?? "?")+(String(packet.model||"").includes("Pro") ? "" : "-L");
      if(packet.phase==="start") log("Scaricamento modello Kroko "+model+" ...","","info");
      else if(packet.phase==="complete") log("Modello Kroko "+model+" scaricato","","info");
+     else if(packet.phase==="cached") { log("Modello Kroko "+model+" già presente sul PC","","info"); status.textContent="Modello locale disponibile"; }
+     else if(packet.phase==="starting") { log("Kroko Pro: avvio motore locale...","","info"); status.textContent="Avvio Kroko Pro..."; }
+     else if(packet.phase==="initializing") { log("Kroko Pro: caricamento e inizializzazione modello...","","info"); status.textContent="Inizializzazione Kroko Pro..."; }
+     else if(packet.phase==="waiting") { log("Kroko Pro: inizializzazione in corso ("+packet.bytes+" s)...","","info"); status.textContent="Inizializzazione Kroko Pro ("+packet.bytes+" s)..."; }
+     else if(packet.phase==="connected") { log("Kroko Pro: motore locale collegato","","info"); status.textContent="Kroko Pro collegato"; }
      else status.textContent="Download Kroko "+model+": "+Math.round((packet.bytes||0)/1048576)+" MB";
      return;
     }
@@ -67,6 +72,7 @@ export function initKrokoSpeech({button,status={textContent:""},interim={textCon
     log("Kroko pronto (modello "+(packet.model ?? "?")+(String(packet.model||"").includes("Pro") ? "" : "-L")+" caricato)", "Caricamento modello e stream: " + (packet.loadMs ?? "?") +
       " ms · attesa totale: " + Math.round(performance.now()-sessionStart) + " ms", "info");
     try {
+     status.textContent="Kroko: attivazione microfono...";
      microphone=await navigator.mediaDevices.getUserMedia({audio:{
        ...(microphoneId ? {deviceId:{exact:microphoneId}} : {}),
        echoCancellation:false,noiseSuppression:false,autoGainControl:false
@@ -82,6 +88,7 @@ export function initKrokoSpeech({button,status={textContent:""},interim={textCon
      };
      audio.createMediaStreamSource(microphone).connect(worklet);
      await audio.resume();
+     log("Kroko: microfono attivo, riconoscimento in corso","","info");
      status.textContent="Kroko attivo · ascolto in corso";
     } catch(e){log("Microfono Kroko: "+e.message,"","error");stop();}
    };

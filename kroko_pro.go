@@ -27,7 +27,7 @@ func krokoProModel(base string, progress func(string,int64)) (string,error) {
  folder:=filepath.Join(base,"models","kroko-it","pro-32")
  if err:=os.MkdirAll(folder,0700);err!=nil{return "",err}
  path:=filepath.Join(folder,krokoProFile)
- if s,e:=os.Stat(path);e==nil && s.Size()==krokoProSize {return path,nil}
+ if s,e:=os.Stat(path);e==nil && s.Size()==krokoProSize {if progress!=nil{progress("cached",s.Size())};return path,nil}
  if progress!=nil{progress("start",0)}
  cli:=http.Client{Timeout:20*time.Minute}
  resp,err:=cli.Get("https://download.kroko.ai/models/"+krokoProFile)
@@ -95,26 +95,31 @@ func runKrokoPro(conn *application.StreamConn, base string, progress func(string
  model,err:=krokoProModel(base,progress);if err!=nil{return err}
  binaryPath:=filepath.Join(base,"kroko-pro","kroko-onnx-online-websocket-server.exe")
  if _,err:=os.Stat(binaryPath);err!=nil{return errors.New("runtime Kroko Pro assente dal pacchetto")}
- // Reserve a local port for the single Pro process. The upstream server
- // binds all interfaces; Windows Firewall must block incoming LAN traffic.
+ if progress!=nil{progress("starting",0)}
+ // Reserve a local port. The runtime bundled by SA.DIT binds exclusively
+ // to 127.0.0.1, preventing LAN exposure and firewall permission prompts.
  listener,err:=net.Listen("tcp","127.0.0.1:0");if err!=nil{return err}
  port:=listener.Addr().(*net.TCPAddr).Port
  listener.Close()
  cmd:=exec.Command(binaryPath,"--port="+fmt.Sprint(port),"--model="+model,"--key="+key)
  cmd.Dir=filepath.Dir(binaryPath)
+ hideKrokoProConsole(cmd)
  // Do not log the subprocess command line (it contains the license key).
  if err:=cmd.Start();err!=nil{return fmt.Errorf("avvio Kroko Pro: %w",err)}
+ if progress!=nil{progress("initializing",0)}
  var stopOnce sync.Once
  stop:=func(){stopOnce.Do(func(){if cmd.Process!=nil{_ = cmd.Process.Kill();_,_=cmd.Process.Wait()}})}
  defer stop()
  var socket *websocket.Conn
  for i:=0;i<90;i++ {
   if i>0{time.Sleep(500*time.Millisecond)}
+  if i>0 && i%20==0 && progress!=nil{progress("waiting",int64(i/2))}
   s,_,e:=websocket.DefaultDialer.Dial(fmt.Sprintf("ws://127.0.0.1:%d",port),nil)
   if e==nil{socket=s;break}
  }
  if socket==nil{return errors.New("Kroko Pro non risponde sulla porta locale (controllare licenza e runtime)")}
  defer socket.Close()
+ if progress!=nil{progress("connected",0)}
  _=conn.SendJSON(map[string]any{"type":"ready","model":"Pro 32","loadMs":0})
  readDone:=make(chan struct{})
  go func(){
