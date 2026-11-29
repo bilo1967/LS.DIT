@@ -41,3 +41,6 @@ Le funzionalita' sperimentali possono subire modifiche.
 
 - Kroko Pro: avvio del processo senza finestra CMD, log delle fasi di caricamento.
 - Nuovo runtime Pro limitato a 127.0.0.1, senza apertura di porte LAN.
+
+- Kroko Pro 32-L: stessi parametri di endpoint detection dei Community,
+  letti da config\\kroko.json (rule1, rule2 e rule3).

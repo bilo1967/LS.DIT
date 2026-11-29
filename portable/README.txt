@@ -225,3 +225,7 @@ L'inferenza e' locale e usa il runtime in kroko-pro\\.
 Il runtime Pro fornito con questa versione ascolta soltanto su
 127.0.0.1, senza esporre il WebSocket alla rete locale.
 Non pubblicare config\\kroko-pro.key, ne' condividere la propria chiave.
+
+Kroko Pro e Community condividono le tre soglie di fine segmento definite
+in config\\kroko.json. Le modifiche hanno effetto al prossimo avvio del
+riconoscimento.

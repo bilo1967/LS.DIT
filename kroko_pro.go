@@ -13,6 +13,7 @@ import (
  "os/exec"
  "path/filepath"
  "strings"
+ "strconv"
  "sync"
  "time"
 
@@ -89,10 +90,23 @@ func readKrokoProKey() (string,error) {
  return key,nil
 }
 
+// krokoProEndpointArgs maps the same endpoint detection settings used by the
+// Community recognizer to the flags supported by Kroko's local Pro server.
+func krokoProEndpointArgs(cfg KrokoConfig) []string {
+ number:=func(v float32) string {return strconv.FormatFloat(float64(v),'f',-1,32)}
+ return []string{
+  "--enable-endpoint=true",
+  "--rule1-min-trailing-silence="+number(cfg.Rule1MinTrailingSilence),
+  "--rule2-min-trailing-silence="+number(cfg.Rule2MinTrailingSilence),
+  "--rule3-min-utterance-length="+number(cfg.Rule3MinUtteranceLength),
+ }
+}
+
 // Pro runs using the official licensed local WebSocket runtime.
 func runKrokoPro(conn *application.StreamConn, base string, progress func(string,int64)) error {
  started:=time.Now()
  key,err:=readKrokoProKey();if err!=nil{return err}
+ endpoint,err:=loadKrokoConfig();if err!=nil{return fmt.Errorf("configurazione Kroko: %w",err)}
  model,err:=krokoProModel(base,progress);if err!=nil{return err}
  binaryPath:=filepath.Join(base,"kroko-pro","kroko-onnx-online-websocket-server.exe")
  if _,err:=os.Stat(binaryPath);err!=nil{return errors.New("runtime Kroko Pro assente dal pacchetto")}
@@ -102,7 +116,9 @@ func runKrokoPro(conn *application.StreamConn, base string, progress func(string
  listener,err:=net.Listen("tcp","127.0.0.1:0");if err!=nil{return err}
  port:=listener.Addr().(*net.TCPAddr).Port
  listener.Close()
- cmd:=exec.Command(binaryPath,"--port="+fmt.Sprint(port),"--model="+model,"--key="+key)
+ args:=[]string{"--port="+fmt.Sprint(port),"--model="+model,"--key="+key}
+ args=append(args,krokoProEndpointArgs(endpoint)...)
+ cmd:=exec.Command(binaryPath,args...)
  cmd.Dir=filepath.Dir(binaryPath)
  hideKrokoProConsole(cmd)
  // Do not log the subprocess command line (it contains the license key).
