@@ -1,0 +1,52 @@
+name: Publish cached Kroko Pro loopback runtime
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - experiment/kroko-64l
+    paths:
+      - ".github/workflows/publish-kroko-pro-runtime.yml"
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Reuse successful native runtime artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: Kroko-Pro-Windows-native-runtime
+          run-id: 46318067609
+          github-token: ${{ github.token }}
+          path: kroko-pro-runtime/
+      - name: Inspect extracted binaries
+        shell: bash
+        run: |
+          ls -lah kroko-pro-runtime
+          test -f kroko-pro-runtime/kroko-onnx-online-websocket-server.exe
+          test -f kroko-pro-runtime/libssl-3-x64.dll
+          test -f kroko-pro-runtime/onnxruntime.dll
+      - name: Publish immutable loopback runtime prerelease
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="kroko-pro-runtime-1.12.9-windows-x64-loopback"
+          archive="Kroko-Pro-Windows-runtime-1.12.9-loopback.tar.gz"
+          tar -czf "$archive" -C kroko-pro-runtime .
+          sha256sum "$archive" > "$archive.sha256"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" "$archive" "$archive.sha256" --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$tag" "$archive" "$archive.sha256" \
+              --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "Kroko Pro ONNX 1.12.9 - Windows x64 loopback" \
+              --notes "Experimental locally licensed Windows runtime. The local WebSocket binds only 127.0.0.1. No model weights or activation keys included. Upstream source pinned to f572b3b9494bef692142e05f3e1f0120845109b5." \
+              --prerelease
+          fi
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets,url
