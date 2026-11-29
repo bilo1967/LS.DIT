@@ -15,14 +15,14 @@ const source = readFileSync(new URL("../frontend/kroko-speech.js",import.meta.ur
   .replace('"./kroko-assembler.js"',JSON.stringify(assembler));
 const {initKrokoSpeech} = await import(asModule(source));
 
-function makeRecognizer() {
+function makeRecognizer(commands=[]) {
  const messages=[];
  const lines=[];
  stream = {close(){},onmessage:null};
  globalThis.__mockKrokoStream = ()=>stream;
  const ui={button:{textContent:"",onclick:null},status:{textContent:""},interim:{textContent:""}};
  const speech=initKrokoSpeech({
-  ...ui, log: (...args)=>lines.push(args),
+  ...ui, getCommands:()=>commands, log: (...args)=>lines.push(args),
   onTranscript: packet=>messages.push(packet)
  });
  const receive=(type,text)=>stream.onmessage({
@@ -104,7 +104,7 @@ test("Kroko normalizes literal dot-dot-dot before transcript formatting",async()
 });
 
 test("split command revises previously transmitted subtitle snapshot",async()=>{
- const r=makeRecognizer();
+ const r=makeRecognizer([{t:"a capo",r:"\n"}]);
  await r.speech.start();
  r.receive("final","Riga da mandare a");
  const previous=r.messages.at(-1);
