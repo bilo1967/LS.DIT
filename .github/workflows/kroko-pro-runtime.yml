@@ -1,0 +1,45 @@
+name: Build Kroko Pro runtime for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - experiment/kroko-64l
+    paths:
+      - ".github/workflows/kroko-pro-runtime.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Fetch pinned upstream Kroko source
+        shell: bash
+        run: |
+          git clone https://github.com/kroko-ai/kroko-onnx.git upstream-kroko
+          cd upstream-kroko
+          git checkout --detach f572b3b9494bef692142e05f3e1f0120845109b5
+          git submodule update --init --recursive
+          git rev-parse HEAD > upstream-commit.txt
+      - name: Build licensed Windows server and runtime
+        shell: bash
+        run: |
+          cd upstream-kroko
+          ./build_windows.sh --variant pro
+      - name: Collect redistributable runtime binaries
+        shell: bash
+        run: |
+          mkdir -p kroko-pro-runtime
+          cp -a upstream-kroko/release_artifacts/windows/bin-pro/. kroko-pro-runtime/
+          cp upstream-kroko/upstream-commit.txt kroko-pro-runtime/
+          find kroko-pro-runtime -maxdepth 2 -type f -printf '%p %s bytes\n' | sort
+          test -n "$(find kroko-pro-runtime -iname '*.exe' -print -quit)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Kroko-Pro-Windows-native-runtime
+          path: kroko-pro-runtime/
+          if-no-files-found: error
+          retention-days: 14
