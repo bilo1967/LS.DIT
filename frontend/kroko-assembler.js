@@ -42,10 +42,10 @@ export function krokoReplaceCommands(raw, commands) {
 }
 
 function reviewKrokoText(text) {
+  // An explicit newline is not necessarily a sentence boundary.
   let value=reviewPunctuation(text).replace(/^[ \t]+/u,"");
-  value=value.replace(/(^|\n)([ \t]*)([a-zà-ÿ])/giu,
-    (_,prefix,spaces,letter)=>prefix+spaces+letter.toLocaleUpperCase("it-IT"));
-  return value;
+  return value.replace(/^([ \t]*)([a-zà-ÿ])/iu,
+    (_,spaces,letter)=>spaces+letter.toLocaleUpperCase("it-IT"));
 }
 
 // Send every complete recognition result immediately. Reprocess the cumulative

@@ -42,7 +42,7 @@ test("retroactively corrects a spoken command split between final segments",()=>
 test("a split newline command replaces previously published words",()=>{
   const a=create();
   assert.equal(a.push("Questa frase va a"),"Questa frase va a");
-  assert.equal(a.push(" capo, poi continuiamo"),"Questa frase va\nPoi continuiamo");
+  assert.equal(a.push(" capo, poi continuiamo"),"Questa frase va\npoi continuiamo");
 });
 
 test("punctuation from subsequent segments updates the preceding text",()=>{
@@ -69,4 +69,10 @@ test("reset clears transcript without affecting later segments",()=>{
   a.push("Parole da scartare");
   a.reset();
   assert.equal(a.push("Nuova frase"),"Nuova frase");
+});
+
+test("newline does not create a sentence boundary or force uppercase",()=>{
+  const a=create();
+  assert.equal(a.push("una riga a capo ancora minuscolo"),"Una riga\nancora minuscolo");
+  assert.equal(a.push(". poi un punto fermo"),"Una riga\nancora minuscolo. Poi un punto fermo");
 });

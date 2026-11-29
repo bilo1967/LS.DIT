@@ -26,9 +26,9 @@ type KrokoConfig struct {
 
 func defaultKrokoConfig() KrokoConfig {
  return KrokoConfig{
-  Rule1MinTrailingSilence: 1.5,
-  Rule2MinTrailingSilence: 0.65,
-  Rule3MinUtteranceLength: 20,
+  Rule1MinTrailingSilence: 0.25,
+  Rule2MinTrailingSilence: 0.125,
+  Rule3MinUtteranceLength: 10,
  }
 }
 

@@ -44,7 +44,7 @@ func main() {
 
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name: "main",
-		Title: fmt.Sprintf("SA.DIT - build %s", buildNumber),
+		Title: fmt.Sprintf("SA.DIT 2.0.%s", buildNumber),
 		Width: 1060,
 		Height: 640,
 		MinWidth: 880,

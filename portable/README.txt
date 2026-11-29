@@ -90,9 +90,9 @@ config\kroko.json
   espressi in SECONDI:
 
   {
-    "rule1MinTrailingSilence": 1.5,
-    "rule2MinTrailingSilence": 0.65,
-    "rule3MinUtteranceLength": 20
+    "rule1MinTrailingSilence": 0.25,
+    "rule2MinTrailingSilence": 0.125,
+    "rule3MinUtteranceLength": 10
   }
 
   rule1MinTrailingSilence
@@ -118,6 +118,12 @@ config\kroko.json
   Queste tre soglie NON modificano la velocita' di inferenza:
   modificano soltanto quando il testo viene considerato definitivo.
   Il testo provvisorio puo' comparire prima della finalizzazione.
+
+  I nuovi default privilegiano la latenza dei sottotitoli. Per
+  registrazioni e dettatura convengono soglie piu' conservative.
+  I valori gia' presenti in config\\kroko.json non vengono sovrascritti:
+  per applicare i nuovi default, aggiornare manualmente il file oppure
+  eliminarlo prima dell'avvio dell'applicazione.
 
   Per provarne altri valori:
     1. Interrompere il riconoscimento nell'applicazione.

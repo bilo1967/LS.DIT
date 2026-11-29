@@ -1,7 +1,7 @@
 SA.DIT - CHANGES
 =================
 
-Sviluppo sperimentale - Kroko native ASR
+Versione 2.0 - Kroko native ASR
 ----------------------------------------
 
 - Riconoscimento vocale integrato, offline, con il modello italiano Kroko.
