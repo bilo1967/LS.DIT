@@ -80,4 +80,5 @@ test("safe cutoff holds a possible partial command",()=>{
  assert.equal(krokoSafeCut("Un esempio, a",commands),"Un esempio".length);
  assert.equal(krokoSafeCut("Un esempio. Punto",commands),"Un esempio".length);
  assert.equal(krokoReplaceCommands("saluti, a capo, ora",commands),"saluti\n ora");
+ assert.equal(krokoReplaceCommands("saluti… a capo… ora",commands),"saluti\n ora");
 });

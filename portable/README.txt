@@ -155,6 +155,12 @@ Ogni riga contiene un evento con data/ora. In particolare:
   outgoing      Sottotitoli o comandi di sistema passati all'invio
                 verso la Sala ("transcript" e "subtitle-clear").
 
+Nel riconoscimento integrato, l'assemblaggio dei sottotitoli considera
+gli spazi indicati dai token Kroko, anche quando il testo definitivo
+presentato dal modello non li mostra. L'ultima parola e gli eventuali
+comandi vocali incompleti possono restare temporaneamente in attesa del
+segmento successivo.
+
 I testi sono registrati senza eliminare eventuali spazi iniziali
 o finali. Il file permette di confrontare il riconoscimento con i
 sottotitoli effettivamente trasmessi e di studiare la punteggiatura.

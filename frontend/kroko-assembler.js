@@ -3,8 +3,8 @@
 import { normalizeVoiceCommands, normalizeKrokoEllipsis, reviewPunctuation } from "./voice-format.js";
 
 const WORD = /[\p{L}\p{N}]+/gu;
-const LEFT_PUNCTUATION = /[.,;:!?][ \t]*$/u;
-const ADJACENT_COMMANDS = /^[.,;:!? \t]*$/u;
+const LEFT_PUNCTUATION = /\p{P}[ \t]*$/u;
+const ADJACENT_COMMANDS = /^[\p{P} \t]*$/u;
 
 function escapeRegExp(text) {
   return text.replace(/[|\\{}()[\]^$+*?.]/g, "\\$&");
@@ -73,8 +73,8 @@ export function krokoReplaceCommands(raw, commands) {
   });
   for(const {marker} of markers) {
     const literal=escapeRegExp(marker);
-    text=text.replace(new RegExp("[.,;:!?][ \\t]*"+literal,"gu"),marker)
-      .replace(new RegExp(literal+"[ \\t]*[.,;:!?]","gu"),marker);
+    text=text.replace(new RegExp("\\p{P}[ \\t]*"+literal,"gu"),marker)
+      .replace(new RegExp(literal+"[ \\t]*\\p{P}","gu"),marker);
   }
   // Replace protected markers directly: re-matching spoken keywords would fail
   // when removal of the preceding comma also removes the word separator.
