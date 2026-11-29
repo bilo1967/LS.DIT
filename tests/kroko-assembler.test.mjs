@@ -34,7 +34,7 @@ test("native initial token whitespace decides whether words join",()=>{
 test("retroactively corrects a spoken command split between final segments",()=>{
   const a=create();
   assert.equal(a.push("Una storia. Punto"),"Una storia. Punto");
-  assert.equal(a.push(" fermo"),"Una storia.");
+  assert.equal(a.push(" fermo"),"Una storia. ");
   assert.equal(a.push(", a"),"Una storia. A");
   assert.equal(a.push(" capo. Ora"),"Una storia.\nOra");
 });
