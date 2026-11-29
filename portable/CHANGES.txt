@@ -19,8 +19,9 @@ Sviluppo sperimentale - Kroko native ASR
 - Tempi di caricamento del modello e di prima trascrizione registrati.
 - Spinner sul pulsante durante il caricamento iniziale del modello Kroko.
 - Normalizzazione Kroko: tre o piu' punti consecutivi diventano il carattere ellissi (…).
-- Assemblaggio differito: spazi ricavati dai token del modello, ultima parola
-  e keyword incomplete conservate fino al segmento successivo.
+- Trasmissione immediata di tutti i segmenti finali, senza trattenere parole.
+- Correzione retroattiva dei sottotitoli tramite revisioni cumulative quando
+  Kroko completa una keyword fra segmenti o aggiunge punteggiatura.
 - Precedenza dei comandi vocali rispetto alla punteggiatura adiacente.
 - Archivio dell'artifact semplificato: non contiene piu' un secondo ZIP.
 

@@ -19,10 +19,6 @@ export function initKrokoSpeech({button,status={textContent:""},interim={textCon
  function setPublishing(enabled){publishing=!!enabled;assembler.discardPending();}
 
  function stop(){
-  if(desired && publishing) {
-   const flushed=assembler.flush();
-   if(flushed!==finalText) { finalText=flushed;emit(); }
-  }
   desired=false;loading=false;show();clearPartial();status.textContent="Riconoscimento interrotto";
   worklet?.disconnect();worklet=null;mute?.disconnect();mute=null;
   audio?.close().catch(()=>{});audio=null;
@@ -32,7 +28,7 @@ export function initKrokoSpeech({button,status={textContent:""},interim={textCon
  function commit(text) {
   const raw=String(text??"");
   if(!raw) return;
-  // Keep original token whitespace. Never trim a new Kroko segment.
+  // Publish every final segment now; later finals may revise the cumulative snapshot.
   if(!publishing) {
    log(raw,"","transcript");
    return;

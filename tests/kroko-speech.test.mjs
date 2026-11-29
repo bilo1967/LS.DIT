@@ -35,15 +35,15 @@ test("Kroko keeps recognition alive while subtitle transmission is suspended", a
  const r=makeRecognizer();
  await r.speech.start();
  r.receive("final","primo segmento");
- assert.equal(r.messages.at(-1).final,"Primo ");
+ assert.equal(r.messages.at(-1).final,"Primo segmento");
  const count=r.messages.length;
  r.speech.setPublishing(false);
  r.receive("final","testo riservato");
  assert.equal(r.messages.length,count);
  assert.equal(r.speech.active,true);
  r.speech.setPublishing(true);
- r.receive("final","secondo segmento");
- assert.equal(r.messages.at(-1).final,"Primo secondo ");
+ r.receive("final"," secondo segmento");
+ assert.equal(r.messages.at(-1).final,"Primo segmento secondo segmento");
  assert(!r.messages.at(-1).final.includes("riservato"));
  r.speech.stop();
 });
@@ -57,7 +57,7 @@ test("Kroko subtitle clearing keeps monotonically increasing revision",async()=>
  assert(r.speech.snapshot().revision>old);
  assert.equal(r.speech.snapshot().final,"");
  r.receive("final","nuovo testo");
- assert.equal(r.speech.snapshot().final,"Nuovo ");
+ assert.equal(r.speech.snapshot().final,"Nuovo testo");
  assert(r.speech.snapshot().revision>old);
  r.speech.stop();
 });
@@ -99,6 +99,19 @@ test("Kroko normalizes literal dot-dot-dot before transcript formatting",async()
  const r=makeRecognizer();
  await r.speech.start();
  r.receive("final","pensavo... ma no");
- assert.equal(r.speech.snapshot().final,"Pensavo… ma ");
+ assert.equal(r.speech.snapshot().final,"Pensavo… ma no");
+ r.speech.stop();
+});
+
+test("split command revises previously transmitted subtitle snapshot",async()=>{
+ const r=makeRecognizer();
+ await r.speech.start();
+ r.receive("final","Riga da mandare a");
+ const previous=r.messages.at(-1);
+ assert.equal(previous.final,"Riga da mandare a");
+ r.receive("final"," capo. Dopo");
+ const next=r.messages.at(-1);
+ assert.equal(next.final,"Riga da mandare\nDopo");
+ assert(next.revision>previous.revision);
  r.speech.stop();
 });

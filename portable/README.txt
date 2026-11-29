@@ -157,9 +157,9 @@ Ogni riga contiene un evento con data/ora. In particolare:
 
 Nel riconoscimento integrato, l'assemblaggio dei sottotitoli considera
 gli spazi indicati dai token Kroko, anche quando il testo definitivo
-presentato dal modello non li mostra. L'ultima parola e gli eventuali
-comandi vocali incompleti possono restare temporaneamente in attesa del
-segmento successivo.
+presentato dal modello non li mostra. Tutti i segmenti finali vengono trasmessi immediatamente. Se un comando
+vocale viene completato dal segmento seguente, la Sala riceve uno
+snapshot aggiornato che corregge il testo precedentemente visualizzato.
 
 I testi sono registrati senza eliminare eventuali spazi iniziali
 o finali. Il file permette di confrontare il riconoscimento con i

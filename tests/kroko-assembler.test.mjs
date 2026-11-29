@@ -1,84 +1,72 @@
-import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import {readFileSync} from "node:fs";
+import {test} from "node:test";
 import assert from "node:assert/strict";
 
-const moduleURL=source=>"data:text/javascript;base64,"+Buffer.from(source).toString("base64");
-const formatter=moduleURL(readFileSync(new URL("../frontend/voice-format.js",import.meta.url),"utf8"));
-const code=readFileSync(new URL("../frontend/kroko-assembler.js",import.meta.url),"utf8")
- .replace('"./voice-format.js"',JSON.stringify(formatter));
-const {createKrokoAssembler,krokoSafeCut,krokoReplaceCommands}=await import(moduleURL(code));
-
-const commands=[
- {t:"a capo",r:"\n"},{t:"due punti",r:": "},
- {t:"punto fermo",r:". "},{t:"punto interrogativo",r:"? "},
- {t:"virgola",r:", "},{t:"puntini di sospensione",r:"…"}
+const asModule=source=>"data:text/javascript;base64,"+Buffer.from(source).toString("base64");
+const format=asModule(readFileSync(new URL("../frontend/voice-format.js",import.meta.url),"utf8"));
+const assemblerSource=readFileSync(new URL("../frontend/kroko-assembler.js",import.meta.url),"utf8")
+  .replace('"./voice-format.js"',JSON.stringify(format));
+const {createKrokoAssembler,krokoReplaceCommands}=await import(asModule(assemblerSource));
+const rules=[
+  {t:"a capo",r:"\n"}, {t:"due punti",r:": "},
+  {t:"punto fermo",r:". "}, {t:"punto interrogativo",r:"? "},
+  {t:"virgola",r:", "}, {t:"puntini di sospensione",r:"…"}
 ];
-const newAssembler=()=>createKrokoAssembler(()=>commands);
+const create=()=>createKrokoAssembler(()=>rules);
 
-test("native first-token whitespace joins separate or broken words",()=>{
- const a=newAssembler();
- a.push(" In mezzo a una immensa");
- a.push(" distesa di sterpaglie");
- assert.match(a.flush(),/immensa distesa di sterpaglie/u);
- const b=newAssembler();
- b.push(" i fiori ornavano i via");
- b.push("li d'ingresso");
- assert.match(b.flush(),/viali d'ingresso/u);
- const c=newAssembler();
- c.push(" per volte, centosettanto");
- c.push("tto a capo, e per le");
- assert.match(c.flush(),/centosettantotto\n/u);
+test("publishes the entire final segment immediately, including its last word",()=>{
+  const a=create();
+  assert.equal(a.push("In mezzo a una immensa"),"In mezzo a una immensa");
+  assert.equal(a.push(" distesa di sterpaglie"),"In mezzo a una immensa distesa di sterpaglie");
+  assert.equal(a.flush(),a.text);
+  assert.equal(a.pending,"");
 });
 
-test("punctuation on either side of explicit command loses precedence",()=>{
- const a=newAssembler();
- a.push(" Ci soffermammo su alcuni, due punti a capo");
- a.push(". Roberto De Pasquale");
- assert.match(a.flush(),/alcuni:\nRoberto/u);
- const b=newAssembler();
- b.push(" Vernacolone finì dimenticato. Punto fermo, a capo");
- b.push(". Nico Chiambrone");
- assert.match(b.flush(),/dimenticato\.\nNico/u);
- assert.doesNotMatch(b.text,/\. \./u);
+test("native initial token whitespace decides whether words join",()=>{
+  const a=create();
+  assert.equal(a.push("il via"),"Il via");
+  assert.equal(a.push("le d'ingresso"),"Il viale d'ingresso");
+  const b=create();
+  b.push("centosettanto");
+  assert.equal(b.push("tto"),"Centosettantotto");
 });
 
-test("split commands cannot be sent as ordinary words",()=>{
- const a=newAssembler();
- a.push(" Una storia. Punto");
- assert.doesNotMatch(a.text,/Punto/u);
- a.push(" fermo, a");
- a.push(" capo. Ora ricomincia");
- const out=a.flush();
- assert.match(out,/storia\.\nOra/u);
- assert.doesNotMatch(out,/punto fermo|a capo/iu);
+test("retroactively corrects a spoken command split between final segments",()=>{
+  const a=create();
+  assert.equal(a.push("Una storia. Punto"),"Una storia. Punto");
+  assert.equal(a.push(" fermo"),"Una storia.");
+  assert.equal(a.push(", a"),"Una storia. A");
+  assert.equal(a.push(" capo. Ora"),"Una storia.\nOra");
 });
 
-test("isolated punctuation and ellipsis stay attached to previous words",()=>{
- const a=newAssembler();
- a.push(" Mi fermo");
- a.push("... ma proseguo");
- assert.match(a.flush(),/fermo… ma proseguo/u);
- const b=newAssembler();
- b.push(" concludo");
- b.push(". Ricomincio");
- assert.match(b.flush(),/Concludo\. Ricomincio/u);
+test("a split newline command replaces previously published words",()=>{
+  const a=create();
+  assert.equal(a.push("Questa frase va a"),"Questa frase va a");
+  assert.equal(a.push(" capo, poi continuiamo"),"Questa frase va\nPoi continuiamo");
 });
 
-test("raw buffering never changes whitespace before rendering",()=>{
- const a=newAssembler();
- a.push("di");
- assert.equal(a.pending,"di");
- a.push("se");
- assert.equal(a.flush(),"Dise");
- const b=newAssembler();
- b.push(" di");
- b.push(" se");
- assert.equal(b.flush(),"Di se");
+test("punctuation from subsequent segments updates the preceding text",()=>{
+  const a=create();
+  assert.equal(a.push("Concludo"),"Concludo");
+  assert.equal(a.push(". Ricomincio"),"Concludo. Ricomincio");
+  const b=create();
+  b.push("Mi fermo");
+  assert.equal(b.push("... ma proseguo"),"Mi fermo… ma proseguo");
 });
 
-test("safe cutoff holds a possible partial command",()=>{
- assert.equal(krokoSafeCut("Un esempio, a",commands),"Un esempio".length);
- assert.equal(krokoSafeCut("Un esempio. Punto",commands),"Un esempio".length);
- assert.equal(krokoReplaceCommands("saluti, a capo, ora",commands),"saluti\n ora");
- assert.equal(krokoReplaceCommands("saluti… a capo… ora",commands),"saluti\n ora");
+test("spoken commands override adjacent native punctuation, even across segments",()=>{
+  const a=create();
+  a.push("Ci soffermammo su alcuni, due punti a capo");
+  assert.equal(a.push(". Roberto De Pasquale"),"Ci soffermammo su alcuni:\nRoberto De Pasquale");
+  const b=create();
+  b.push("Vernacolone finì dimenticato. Punto fermo, a capo");
+  assert.equal(b.push(". Nico Chiambrone"),"Vernacolone finì dimenticato.\nNico Chiambrone");
+  assert.equal(krokoReplaceCommands("saluti… a capo… ora",rules),"saluti\n ora");
+});
+
+test("reset clears transcript without affecting later segments",()=>{
+  const a=create();
+  a.push("Parole da scartare");
+  a.reset();
+  assert.equal(a.push("Nuova frase"),"Nuova frase");
 });
