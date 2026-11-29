@@ -91,6 +91,7 @@ func readKrokoProKey() (string,error) {
 
 // Pro runs using the official licensed local WebSocket runtime.
 func runKrokoPro(conn *application.StreamConn, base string, progress func(string,int64)) error {
+ started:=time.Now()
  key,err:=readKrokoProKey();if err!=nil{return err}
  model,err:=krokoProModel(base,progress);if err!=nil{return err}
  binaryPath:=filepath.Join(base,"kroko-pro","kroko-onnx-online-websocket-server.exe")
@@ -120,7 +121,7 @@ func runKrokoPro(conn *application.StreamConn, base string, progress func(string
  if socket==nil{return errors.New("Kroko Pro non risponde sulla porta locale (controllare licenza e runtime)")}
  defer socket.Close()
  if progress!=nil{progress("connected",0)}
- _=conn.SendJSON(map[string]any{"type":"ready","model":"Pro 32","loadMs":0})
+ _=conn.SendJSON(map[string]any{"type":"ready","model":"Pro 32","loadMs":time.Since(started).Milliseconds()})
  readDone:=make(chan struct{})
  go func(){
   defer close(readDone)
