@@ -8,6 +8,7 @@ import (
  "os"
  "path/filepath"
  "sync"
+ "strings"
  "time"
 
  sherpa "github.com/k2-fsa/sherpa-onnx-go/sherpa_onnx"
@@ -119,7 +120,7 @@ func registerKrokoStream(app *application.App) {
     if raw != "" {
      if err := appendKrokoFinalSegment(raw); err != nil { fmt.Fprintln(os.Stderr, "Kroko final segments:", err) }
      _ = appendKrokoDebug("asr-final", map[string]any{"raw":raw,"result":result})
-     _ = conn.SendJSON(map[string]any{"type":"final","text":raw})
+     _ = conn.SendJSON(map[string]any{"type":"final","text":raw,"tokenText":strings.Join(result.Tokens, "")})
     }
     recognizer.Reset(stream)
     last = ""

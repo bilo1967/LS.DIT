@@ -5,11 +5,14 @@ import assert from "node:assert/strict";
 
 const asModule = source => "data:text/javascript;base64," + Buffer.from(source).toString("base64");
 const formatter = asModule(readFileSync(new URL("../frontend/voice-format.js",import.meta.url),"utf8"));
+const assembler = asModule(readFileSync(new URL("../frontend/kroko-assembler.js",import.meta.url),"utf8")
+ .replace('"./voice-format.js"',JSON.stringify(formatter)));
 let stream;
 const mockWails = asModule('export function Stream(){return globalThis.__mockKrokoStream()}');
 const source = readFileSync(new URL("../frontend/kroko-speech.js",import.meta.url),"utf8")
   .replace('"/wails/runtime.js"',JSON.stringify(mockWails))
-  .replace('"./voice-format.js"',JSON.stringify(formatter));
+  .replace('"./voice-format.js"',JSON.stringify(formatter))
+  .replace('"./kroko-assembler.js"',JSON.stringify(assembler));
 const {initKrokoSpeech} = await import(asModule(source));
 
 function makeRecognizer() {
@@ -32,7 +35,7 @@ test("Kroko keeps recognition alive while subtitle transmission is suspended", a
  const r=makeRecognizer();
  await r.speech.start();
  r.receive("final","primo segmento");
- assert.equal(r.messages.at(-1).final,"Primo segmento");
+ assert.equal(r.messages.at(-1).final,"Primo ");
  const count=r.messages.length;
  r.speech.setPublishing(false);
  r.receive("final","testo riservato");
@@ -40,7 +43,7 @@ test("Kroko keeps recognition alive while subtitle transmission is suspended", a
  assert.equal(r.speech.active,true);
  r.speech.setPublishing(true);
  r.receive("final","secondo segmento");
- assert.equal(r.messages.at(-1).final,"Primo segmento secondo segmento");
+ assert.equal(r.messages.at(-1).final,"Primo secondo ");
  assert(!r.messages.at(-1).final.includes("riservato"));
  r.speech.stop();
 });
@@ -48,13 +51,13 @@ test("Kroko keeps recognition alive while subtitle transmission is suspended", a
 test("Kroko subtitle clearing keeps monotonically increasing revision",async()=>{
  const r=makeRecognizer();
  await r.speech.start();
- r.receive("final","ciao");
+ r.receive("final","ciao mondo");
  const old=r.speech.snapshot().revision;
  r.speech.clear();
  assert(r.speech.snapshot().revision>old);
  assert.equal(r.speech.snapshot().final,"");
- r.receive("final","nuovo");
- assert.equal(r.speech.snapshot().final,"Nuovo");
+ r.receive("final","nuovo testo");
+ assert.equal(r.speech.snapshot().final,"Nuovo ");
  assert(r.speech.snapshot().revision>old);
  r.speech.stop();
 });
@@ -96,6 +99,6 @@ test("Kroko normalizes literal dot-dot-dot before transcript formatting",async()
  const r=makeRecognizer();
  await r.speech.start();
  r.receive("final","pensavo... ma no");
- assert.equal(r.speech.snapshot().final,"Pensavo… ma no");
+ assert.equal(r.speech.snapshot().final,"Pensavo… ma ");
  r.speech.stop();
 });
