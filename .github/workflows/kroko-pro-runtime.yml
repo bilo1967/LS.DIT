@@ -38,6 +38,17 @@ jobs:
           # Docker creates root-owned temporary output: delete it as root on CI.
           sed -i 's/rm -rf "\$host_out"/sudo rm -rf "\$host_out"/' build_windows.sh
           grep -F 'sudo rm -rf "$host_out"' build_windows.sh
+          # The embedded server must never listen on LAN interfaces.
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("sherpa-onnx/csrc/online-websocket-server-impl.cc")
+          text=p.read_text()
+          old="server_.listen(asio::ip::tcp::v4(), port);"
+          new="server_.listen(asio::ip::tcp::endpoint(asio::ip::address_v4::loopback(), port));"
+          assert text.count(old)==1, "Kroko listen() implementation changed"
+          p.write_text(text.replace(old,new))
+          print("Kroko Pro server bound to 127.0.0.1 only")
+          PY
       - name: Build licensed Windows server and runtime
         id: kroko_build
         shell: bash
@@ -99,8 +110,8 @@ jobs:
         run: |
           set -euo pipefail
           version="1.12.9"
-          tag="kroko-pro-runtime-${version}-windows-x64"
-          archive="Kroko-Pro-Windows-runtime-${version}.tar.gz"
+          tag="kroko-pro-runtime-${version}-windows-x64-loopback"
+          archive="Kroko-Pro-Windows-runtime-${version}-loopback.tar.gz"
           tar -czf "$archive" -C kroko-pro-runtime .
           sha256sum "$archive" > "$archive.sha256"
           cat > kroko-pro-notes.txt <<'NOTES'
@@ -108,13 +119,13 @@ jobs:
           upstream commit f572b3b9494bef692142e05f3e1f0120845109b5.
           Licensed runtime only: no model weights or activation keys included.
           Built with KROKO_LICENSE=ON. Requires a user-provided valid license.
-          Runtime is experimental and not yet integrated into SA.DIT.
+          Server bound to 127.0.0.1 only (patched at build time).\n          Runtime is experimental and intended for SA.DIT.
           NOTES
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "$archive" "$archive.sha256" --repo "$GITHUB_REPOSITORY" --clobber
           else
             gh release create "$tag" "$archive" "$archive.sha256" \
               --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-              --title "Kroko Pro ONNX 1.12.9 - Windows x64 runtime" \
+              --title "Kroko Pro ONNX 1.12.9 - Windows x64 loopback runtime" \
               --notes-file kroko-pro-notes.txt --prerelease
           fi
