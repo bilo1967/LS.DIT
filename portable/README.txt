@@ -213,3 +213,16 @@ sono salvati in models\kroko-it\community-64 e community-128.
 Il file .data e' un contenitore dei file ONNX per sherpa-onnx.
 I modelli Pro richiedono un runtime e una licenza separati e non sono
 ancora supportati.
+
+
+KROKO PRO 32-L (SPERIMENTALE)
+----------------------------
+
+Nel Setup dell'Interprete selezionare Italiano Pro 32-L e inserire la
+propria chiave Kroko di 64 caratteri. Il modello .data viene scaricato
+alla prima esecuzione da download.kroko.ai in models\\kroko-it\\pro-32.
+L'inferenza e' locale e usa il runtime in kroko-pro\\.
+Durante la prova, il server WebSocket Kroko ascolta anche sulla rete:
+verificare che Windows Firewall blocchi le connessioni in ingresso al
+processo kroko-onnx-online-websocket-server.exe.
+Non pubblicare config\\kroko-pro.key, ne' condividere la propria chiave.

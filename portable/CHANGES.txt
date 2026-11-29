@@ -34,3 +34,7 @@ Le funzionalita' sperimentali possono subire modifiche.
 - Setup: scelta del modello in una sezione dedicata, microfono allineato alle cuffie.
 - Log download modello e conferma caricamento, avviso quando si cambia modello
   durante il riconoscimento (efficace al successivo avvio).
+
+- Supporto sperimentale al modello Kroko Pro 32-L con download al primo uso.
+- Runtime Kroko Pro e relative DLL disponibili nel portable sperimentale.
+- Campo chiave Pro separato dalle preferenze, inferenza locale.

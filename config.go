@@ -175,6 +175,6 @@ func (*ConfigService) LoadPreferences() (Preferences, error) {
 // SavePreferences persists the local device and role preferences.
 func (*ConfigService) SavePreferences(p Preferences) error {
 	if p.Role != "interpreter" && p.Role != "room" { return errors.New("ruolo non valido") }
- if _,err:=krokoModelForID(p.KrokoModel);err!=nil{return err}
+ if p.KrokoModel!="pro32" {if _,err:=krokoModelForID(p.KrokoModel);err!=nil{return err}}
 	return saveJSON("preferences.json", p)
 }

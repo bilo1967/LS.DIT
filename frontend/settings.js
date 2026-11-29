@@ -58,8 +58,16 @@ async function showSettings() {
   await updateDeviceOptions();
   $("settingsModelsFieldset").hidden = app.getRole() !== "interpreter";
   $("settingsKrokoModel").value = preferences.krokoModel || "64";
+  $("settingsProKey").value = "";
+  updateProKeyVisibility();
   $("settingsError").textContent = "";
   $("settingsDialog").showModal();
+}
+
+function updateProKeyVisibility() {
+  const visible = $("settingsKrokoModel").value === "pro32";
+  $("settingsProKeyRow").hidden = !visible;
+  $("settingsProKeyHint").hidden = !visible;
 }
 
 function microphoneIcon() {
@@ -118,6 +126,8 @@ async function saveDialog(event) {
     const chosenMicrophone = $("settingsMicrophone").value;
     const previousModel = preferences.krokoModel || "64";
     const chosenModel = $("settingsKrokoModel").value;
+    if (app.getRole() === "interpreter" && $("settingsProKey").value.trim())
+      await invoke("SaveProKey", $("settingsProKey").value.trim());
     await savePrefs(app.getRole() === "room"
       ? {inputDeviceId:chosenDevice}
       : {outputDeviceId:chosenDevice, interpreterMicrophoneId:chosenMicrophone, krokoModel:$("settingsKrokoModel").value});
@@ -148,6 +158,7 @@ export async function initSettings(interfaceAPI) {
     rows.lastElementChild.querySelector("input").focus();
   });
   $("settingsRefreshDevices").addEventListener("click", async () => { await app.refreshDevices(); await updateDeviceOptions(); });
+  $("settingsKrokoModel").addEventListener("change",updateProKeyVisibility);
   $("settingsForm").addEventListener("submit", saveDialog);
   return { savePrefs, getPreferences: () => preferences };
 }

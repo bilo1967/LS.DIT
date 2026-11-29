@@ -89,9 +89,15 @@
         <select id="settingsKrokoModel">
           <option value="64">Italiano Community 64-L (rapido)</option>
           <option value="128">Italiano Community 128-L</option>
+          <option value="pro32">Italiano Pro 32-L (licenza gratuita o commerciale)</option>
         </select>
       </div>
-      <small>Il modello viene scaricato da Hugging Face al primo utilizzo (~156 MB).</small>
+      <div class="settings-device-row" id="settingsProKeyRow" hidden>
+        <label for="settingsProKey">Chiave Kroko Pro</label>
+        <input id="settingsProKey" type="password" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Chiave di 64 caratteri (lascia vuoto per conservarla)">
+      </div>
+      <small id="settingsProKeyHint" hidden>La chiave resta sul PC e non viene inclusa nel pacchetto.</small>
+      <small>I modelli Community si scaricano da Hugging Face; il Pro dal sito Kroko (al primo utilizzo).</small>
     </fieldset>
     <fieldset class="settings-signaling"><legend>Signaling PeerJS</legend>
       <div class="settings-grid">

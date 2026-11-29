@@ -66,6 +66,20 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           go build -tags production -trimpath -ldflags="-s -w -H=windowsgui -X main.buildNumber=${{ github.run_number }}" -o dist/SA.DIT.exe .
+      - name: Download reusable Kroko Pro Windows runtime
+        if: github.ref_name == 'experiment/kroko-64l'
+        shell: pwsh
+        run: |
+          $base = 'https://github.com/bilo1967/SA.DIT/releases/download/kroko-pro-runtime-1.12.9-windows-x64'
+          Invoke-WebRequest -Uri "$base/Kroko-Pro-Windows-runtime-1.12.9.tar.gz" -OutFile kroko-pro.tar.gz
+          Invoke-WebRequest -Uri "$base/Kroko-Pro-Windows-runtime-1.12.9.tar.gz.sha256" -OutFile kroko-pro.tar.gz.sha256
+          $expected = (Get-Content kroko-pro.tar.gz.sha256 -Raw).Trim().Split(' ')[0].ToLowerInvariant()
+          $actual = (Get-FileHash kroko-pro.tar.gz -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) { throw 'Kroko Pro runtime checksum mismatch' }
+          New-Item -ItemType Directory -Force dist/kroko-pro | Out-Null
+          tar -xzf kroko-pro.tar.gz -C dist/kroko-pro
+          if (!(Test-Path 'dist/kroko-pro/kroko-onnx-online-websocket-server.exe')) { throw 'Pro executable missing' }
+          if (!(Test-Path 'dist/kroko-pro/libssl-3-x64.dll')) { throw 'Pro OpenSSL DLL missing' }
       - name: Assemble portable package
         shell: pwsh
         run: |

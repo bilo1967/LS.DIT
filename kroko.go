@@ -64,6 +64,13 @@ func registerKrokoStream(app *application.App) {
    _=conn.SendJSON(map[string]string{"type":"error","message":fmt.Sprintf("Preferenze Kroko: %v",err)})
    return
   }
+  if prefs.KrokoModel=="pro32" {
+   err:=runKrokoPro(conn,filepath.Dir(executable),func(phase string,bytes int64){
+    _=conn.SendJSON(map[string]any{"type":"download","phase":phase,"model":"Pro 32","bytes":bytes})
+   })
+   if err!=nil{_=conn.SendJSON(map[string]string{"type":"error","message":fmt.Sprintf("Kroko Pro: %v",err)})}
+   return
+  }
   model,err:=krokoModelForID(prefs.KrokoModel)
   if err!=nil{_=conn.SendJSON(map[string]string{"type":"error","message":err.Error()});return}
   modelDir,err:=krokoDownloadAndPrepare(filepath.Dir(executable),model,func(phase string, bytes int64){
