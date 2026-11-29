@@ -1,10 +1,16 @@
 // Kroko native ASR using the Wails binary stream and browser microphone.
 import { Stream } from "/wails/runtime.js";
-import { applyVoiceCommands, appendReviewedSegment } from "./voice-format.js";
+import { applyVoiceCommands, appendReviewedSegment, normalizeKrokoEllipsis } from "./voice-format.js";
 
 export function initKrokoSpeech({button,status={textContent:""},interim={textContent:""},log,getCommands=()=>[],onTranscript=()=>{},onInterim=()=>{}}) {
- let desired=false, finalText="",revision=0, socket=null, microphone=null, audio=null, worklet=null, mute=null, microphoneId="", publishing=true, sessionStart=0;
- const show=()=>{ button.textContent=desired?"Interrompi riconoscimento":"Avvia riconoscimento"; };
+ let desired=false, finalText="",revision=0, socket=null, microphone=null, audio=null, worklet=null, mute=null, microphoneId="", publishing=true, sessionStart=0, loading=false;
+ const show=()=>{
+  button.textContent=loading ? "Caricamento Kroko..." :
+    desired ? "Interrompi riconoscimento" : "Avvia riconoscimento";
+  button.disabled=loading;
+  button.classList?.toggle("is-loading", loading);
+  button.setAttribute?.("aria-busy", String(loading));
+ };
  const clearPartial=()=>{interim.textContent="";onInterim("");};
  const emit=()=>onTranscript({type:"transcript",revision:++revision,final:finalText});
  // Clearing does not reset revisions: the remote projection only accepts newer snapshots.
@@ -12,7 +18,7 @@ export function initKrokoSpeech({button,status={textContent:""},interim={textCon
  function setPublishing(enabled){publishing=!!enabled;}
 
  function stop(){
-  desired=false;show();clearPartial();status.textContent="Riconoscimento interrotto";
+  desired=false;loading=false;show();clearPartial();status.textContent="Riconoscimento interrotto";
   worklet?.disconnect();worklet=null;mute?.disconnect();mute=null;
   audio?.close().catch(()=>{});audio=null;
   microphone?.getTracks().forEach(t=>t.stop());microphone=null;
@@ -29,7 +35,7 @@ export function initKrokoSpeech({button,status={textContent:""},interim={textCon
   }
   const commands=getCommands();
   // Kroko's sentence punctuation is intentionally preserved (unlike Edge).
-  const processed=applyVoiceCommands(raw,commands);
+  const processed=applyVoiceCommands(normalizeKrokoEllipsis(raw),commands);
   const previous=finalText;
   const forceUppercase=commands.some(({t,r})=>r==="#M"&&raw.toLocaleLowerCase("it-IT").startsWith(t.toLocaleLowerCase("it-IT")));
   finalText=appendReviewedSegment(previous,processed,{forceUppercase});
@@ -37,7 +43,7 @@ export function initKrokoSpeech({button,status={textContent:""},interim={textCon
  }
  async function start() {
   if(desired) return;
-  desired=true;show();status.textContent="Caricamento Kroko…";
+  desired=true;loading=true;show();status.textContent="Caricamento Kroko…";
   try {
    sessionStart=performance.now();
    const stream=Stream("kroko-audio");
@@ -45,11 +51,12 @@ export function initKrokoSpeech({button,status={textContent:""},interim={textCon
    stream.onmessage=async event=>{
     let packet;
     try { packet=JSON.parse(new TextDecoder().decode(event.data)); } catch { return; }
-    if(!desired) return;
+    if(!desired || socket!==stream) return;
     if(packet.type==="error"){log("Kroko: "+packet.message,"","error");stop();return;}
     if(packet.type==="final"){commit(packet.text);clearPartial();return;}
     if(packet.type==="interim"){interim.textContent=packet.text;onInterim(packet.text);return;}
-    if(packet.type!=="ready") return;
+    if(packet.type!=="ready" || !loading) return;
+    loading=false;show();
     log("Kroko pronto", "Caricamento modello e stream: " + (packet.loadMs ?? "?") +
       " ms · attesa totale: " + Math.round(performance.now()-sessionStart) + " ms", "info");
     try {

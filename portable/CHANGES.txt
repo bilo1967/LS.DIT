@@ -17,6 +17,8 @@ Sviluppo sperimentale - Kroko native ASR
   un segmento per riga, prima di qualsiasi elaborazione.
 - Diagnostica JSONL delle ipotesi Kroko grezze e del testo trasmesso.
 - Tempi di caricamento del modello e di prima trascrizione registrati.
+- Spinner sul pulsante durante il caricamento iniziale del modello Kroko.
+- Normalizzazione Kroko: tre o piu' punti consecutivi diventano il carattere ellissi (…).
 - Archivio dell'artifact semplificato: non contiene piu' un secondo ZIP.
 
 Le funzionalita' sperimentali possono subire modifiche.

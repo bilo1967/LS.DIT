@@ -2,7 +2,7 @@ import {readFileSync} from "node:fs";
 import {test} from "node:test";
 import assert from "node:assert/strict";
 const source = readFileSync(new URL("../frontend/voice-format.js", import.meta.url), "utf8");
-const {cleanEdgeSegment, applyVoiceCommands, appendReviewedSegment, reviewPunctuation, isPunctuationOnly} =
+const {cleanEdgeSegment, applyVoiceCommands, appendReviewedSegment, reviewPunctuation, isPunctuationOnly, normalizeKrokoEllipsis} =
   await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
 const rules = [
   {t:"punto fermo",r:". "}, {t:"punto interrogativo",r:"? "},
@@ -59,4 +59,10 @@ test("C: normalize spacing, newlines, capitals and cumulative segments", () => {
   assert.equal(appendReviewedSegment("Ciao", process("Oggi.")), "Ciao oggi");
   assert.equal(appendReviewedSegment("Ciao", process("a capo mondo.")), "Ciao\nmondo");
   assert.equal(appendReviewedSegment("Ciao", "PROVA", {forceUppercase:true}), "Ciao PROVA");
+});
+
+test("Kroko ellipsis is normalized without modifying raw spacing or single periods",()=>{
+ assert.equal(normalizeKrokoEllipsis("  una... pausa  "),"  una… pausa  ");
+ assert.equal(normalizeKrokoEllipsis("... niente"),"… niente");
+ assert.equal(normalizeKrokoEllipsis("uno. due.. tre..."),"uno. due.. tre…");
 });

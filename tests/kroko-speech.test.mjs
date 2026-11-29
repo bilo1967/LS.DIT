@@ -58,3 +58,44 @@ test("Kroko subtitle clearing keeps monotonically increasing revision",async()=>
  assert(r.speech.snapshot().revision>old);
  r.speech.stop();
 });
+
+test("Kroko startup stays busy until the native ready message",async()=>{
+ const navigatorDescriptor=Object.getOwnPropertyDescriptor(globalThis,"navigator");
+ Object.defineProperty(globalThis,"navigator",{
+  configurable:true,
+  value:{mediaDevices:{getUserMedia:()=>new Promise(()=>{})}}
+ });
+ try {
+ const r=makeRecognizer();
+ assert.equal(r.ui.button.textContent,"Avvia riconoscimento");
+ await r.speech.start();
+ assert.equal(r.ui.button.disabled,true);
+ assert.equal(r.ui.button.textContent,"Caricamento Kroko...");
+ r.receive("ready","");
+ assert.equal(r.ui.button.disabled,false);
+ assert.equal(r.ui.button.textContent,"Interrompi riconoscimento");
+ r.speech.stop();
+ assert.equal(r.ui.button.disabled,false);
+ assert.equal(r.ui.button.textContent,"Avvia riconoscimento");
+ } finally {
+  if(navigatorDescriptor) Object.defineProperty(globalThis,"navigator",navigatorDescriptor);
+  else delete globalThis.navigator;
+ }
+});
+
+test("Kroko error during model loading restores the button",async()=>{
+ const r=makeRecognizer();
+ await r.speech.start();
+ r.receive("error","model unavailable");
+ assert.equal(r.ui.button.disabled,false);
+ assert.equal(r.ui.button.textContent,"Avvia riconoscimento");
+ assert.equal(r.speech.active,false);
+});
+
+test("Kroko normalizes literal dot-dot-dot before transcript formatting",async()=>{
+ const r=makeRecognizer();
+ await r.speech.start();
+ r.receive("final","pensavo... ma no");
+ assert.equal(r.speech.snapshot().final,"Pensavo… ma no");
+ r.speech.stop();
+});

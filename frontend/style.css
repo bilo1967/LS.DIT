@@ -139,3 +139,13 @@ label{font-size:12px;font-weight:600;color:#516479}h1{font-size:24px;margin:0 0 
 #integratedSpeechControls.hidden{display:none}
 #integratedSpeechControls button{white-space:nowrap}
 #suspendSubtitles[aria-pressed="true"]{border-color:#c18b31;color:#9b6817}
+
+/* Kroko model loading: spinner on the recognition button until native ready. */
+#speechTestToggle.is-loading{cursor:progress;opacity:.85}
+#speechTestToggle.is-loading::before{
+ content:"";display:inline-block;width:12px;height:12px;margin-right:7px;
+ border:2px solid currentColor;border-right-color:transparent;border-radius:50%;
+ vertical-align:-2px;animation:sadit-kroko-spin .75s linear infinite;
+}
+@keyframes sadit-kroko-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#speechTestToggle.is-loading::before{animation:none}}

@@ -6,6 +6,12 @@ const EXPLICIT_PUNCT = /^[.,;:!?]$/u;
 const MARK_START = "\uE000";
 const MARK_END = "\uE001";
 
+// Only Kroko: replace runs of three or more literal periods with a single
+// ellipsis character, before the existing voice-command pipeline.
+export function normalizeKrokoEllipsis(text) {
+  return String(text ?? "").replace(/\.{3,}/gu, "…");
+}
+
 export function normalizeVoiceCommands(input) {
   if (!Array.isArray(input)) throw new TypeError("Comandi vocali non validi");
   return input.map(item => ({t: String(item.t ?? ""), r: String(item.r ?? "")}));
