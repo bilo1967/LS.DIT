@@ -1,0 +1,15 @@
+LS.DIT - TODO
+
+Prossima release
+---------------
+
+- Salvare posizione e dimensioni della finestra di proiezione soltanto alla
+  chiusura dell'applicazione, invece che dopo ogni spostamento/ridimensionamento.
+  Conservare l'ultimo valore anche dopo crop e cambi di modalita', valutando
+  esplicitamente il comportamento in caso di chiusura forzata/crash.
+  Nessuna modifica alla release corrente.
+
+- Valutare il risultato del prototipo indipendente nel branch
+  experiment/projection-transparency: trasparenza completa e parziale,
+  finestra con/senza cornice e gestione dello spostamento/ridimensionamento.
+  Trasferire in main solo soluzioni verificate su Windows.
