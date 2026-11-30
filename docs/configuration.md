@@ -16,6 +16,7 @@ Preferenze condivise e specifiche dei due ruoli:
   "room": {
     "inputDeviceId": "",
     "hideProjectionTitlebar": false,
+    "projectionAlwaysOnTop": false,
     "subtitleTransparency": 0,
     "projection": { "x": 100, "y": 100, "width": 960, "height": 240 }
   }
@@ -55,3 +56,7 @@ LS.DIT non crea automaticamente le directory `logs/` e `debug/`.
 Le cartelle vengono controllate quando si scrive: non serve modificarne le impostazioni. Eliminandole o rinominandole a programma chiuso, la raccolta viene disabilitata. Attenzione: sia i log ordinari sia quelli di debug possono contenere testo riservato pronunciato durante la conferenza; non pubblicarli.
 
 Il formato precedente di `preferences.json` non viene migrato.
+
+L'opzione **Sottotitoli in primo piano** imposta il livello sempre-in-primo-piano della finestra di proiezione ed è salvata in `room.projectionAlwaysOnTop`.
+
+I comandi predefiniti usano le virgolette tipografiche: `virgolette apri` → ` “` e `virgolette chiudi` → `”`. I due valori precedenti, se invariati, vengono aggiornati in memoria al caricamento. Gli spazi dopo i delimitatori di apertura e prima di quelli di chiusura sono eliminati nella trascrizione.

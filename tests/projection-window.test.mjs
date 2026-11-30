@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 // Exercise real event handlers while replacing only the native Wails boundary.
 async function setup({ toggle = [true, false, true], saveError = null } = {}) {
-  const elements = Object.fromEntries(['openProjection', 'projectionButtonLabel', 'hideProjectionTitlebar']
+  const elements = Object.fromEntries(['openProjection', 'projectionButtonLabel', 'hideProjectionTitlebar', 'projectionAlwaysOnTop']
     .map(id => [id, { disabled: false, checked: false, attributes: {}, setAttribute(k, v) { this.attributes[k] = v; } }]));
   const events = {}, calls = [], saved = [], failures = [];
   let shown = 0;
@@ -56,7 +56,7 @@ test('titlebar preference is loaded and changes are saved', async () => {
   ui.elements.hideProjectionTitlebar.checked = false;
   await ui.elements.hideProjectionTitlebar.onchange();
   assert.deepEqual(ui.saved, [{ hideProjectionTitlebar: false }]);
-  assert.deepEqual(ui.calls[1], ['main.ProjectionService.SetTitlebarHidden', false]);
+  assert.deepEqual(ui.calls.at(-1), ['main.ProjectionService.SetTitlebarHidden', false]);
 });
 
 test('a failed save restores both the checkbox and the native titlebar', async () => {
@@ -69,4 +69,28 @@ test('a failed save restores both the checkbox and the native titlebar', async (
   assert.deepEqual(ui.calls.slice(-2), [['main.ProjectionService.SetTitlebarHidden', true],
     ['main.ProjectionService.SetTitlebarHidden', false]]);
   assert.equal(ui.failures.length, 1);
+});
+
+test('always-on-top preference is applied and persisted independently',async()=>{
+ const ui=await setup();
+ await ui.controller.applyPreference({room:{hideProjectionTitlebar:false,projectionAlwaysOnTop:true}});
+ assert.equal(ui.elements.projectionAlwaysOnTop.checked,true);
+ assert.deepEqual(ui.calls.at(-1),['main.ProjectionService.SetAlwaysOnTop',true]);
+ ui.elements.projectionAlwaysOnTop.checked=false;
+ await ui.elements.projectionAlwaysOnTop.onchange();
+ assert.deepEqual(ui.calls.at(-1),['main.ProjectionService.SetAlwaysOnTop',false]);
+ assert.deepEqual(ui.saved,[{projectionAlwaysOnTop:false}]);
+});
+test('failed always-on-top save restores the checkbox and native state',async()=>{
+ const ui=await setup({saveError:new Error('Cannot save')});
+ await ui.controller.applyPreference({room:{}});
+ ui.elements.projectionAlwaysOnTop.checked=true;
+ await ui.elements.projectionAlwaysOnTop.onchange();
+ assert.equal(ui.elements.projectionAlwaysOnTop.checked,false);
+ assert.equal(ui.elements.projectionAlwaysOnTop.disabled,false);
+ assert.deepEqual(ui.calls.slice(-2),[
+  ['main.ProjectionService.SetAlwaysOnTop',true],
+  ['main.ProjectionService.SetAlwaysOnTop',false]
+ ]);
+ assert.equal(ui.failures.length,1);
 });

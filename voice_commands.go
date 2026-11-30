@@ -25,7 +25,7 @@ func defaultVoiceCommands() []VoiceCommand {
     {"punto e virgola", "; "}, {"virgola", ", "}, {"due punti", ": "},
     {"parentesi aperta", "("}, {"parentesi chiusa", ")"},
     {"trattino", " - "}, {"percento", "% "},
-    {"virgolette apri", " \""}, {"virgolette chiudi", "\" "},
+    {"virgolette apri", " “"}, {"virgolette chiudi", "”"},
     {"punto esclamativo", "! "}, {"punto interrogativo", "? "},
     {"sbarretta", " / "}, {"sbarretta inversa", " \\ "},
     {"segno più", " + "}, {"a commerciale", "@"},
@@ -42,6 +42,18 @@ func validateVoiceCommands(list []VoiceCommand) error {
   return nil
 }
 
+// Update only unchanged legacy quote defaults; preserve customized replacements.
+func upgradeLegacyQuoteCommands(items []VoiceCommand) {
+ for i := range items {
+  switch {
+  case items[i].Trigger=="virgolette apri" && items[i].Replacement==" \"":
+   items[i].Replacement=" “"
+  case items[i].Trigger=="virgolette chiudi" && items[i].Replacement=="\" ":
+   items[i].Replacement="”"
+  }
+ }
+}
+
 func (*VoiceCommandsService) Load() ([]VoiceCommand, error) {
  var items []VoiceCommand
  err := readJSON("voice-commands.json", &items)
@@ -49,6 +61,7 @@ func (*VoiceCommandsService) Load() ([]VoiceCommand, error) {
  if err != nil { return nil, err }
  if items == nil { return nil, errors.New("voice-commands.json deve contenere un array JSON") }
  if err := validateVoiceCommands(items); err != nil { return nil, err }
+ upgradeLegacyQuoteCommands(items)
  return items, nil
 }
 

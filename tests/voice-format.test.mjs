@@ -66,3 +66,13 @@ test("Kroko ellipsis is normalized without modifying raw spacing or single perio
  assert.equal(normalizeKrokoEllipsis("... niente"),"… niente");
  assert.equal(normalizeKrokoEllipsis("uno. due.. tre..."),"uno. due.. tre…");
 });
+
+test('opening and closing delimiters do not retain adjacent ASR spaces',()=>{
+ const commands=[
+  {t:'parentesi aperta',r:' ('},{t:'parentesi chiusa',r:')'},
+  {t:'virgolette apri',r:' “'},{t:'virgolette chiudi',r:'”'}
+ ];
+ assert.equal(reviewPunctuation(applyVoiceCommands('Test parentesi aperta esempio parentesi chiusa finale',commands)),'Test (esempio) finale');
+ assert.equal(reviewPunctuation(applyVoiceCommands('Dice virgolette apri salve virgolette chiudi ora',commands)),'Dice “salve” ora');
+ assert.equal(reviewPunctuation('Test (  prova ) e “  parole  ”'),'Test (prova) e “parole”');
+});

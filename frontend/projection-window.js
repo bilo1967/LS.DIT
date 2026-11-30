@@ -5,7 +5,9 @@ export function initProjectionWindow({ onShown, savePreference, failure }) {
   const button = document.getElementById("openProjection");
   const caption = document.getElementById("projectionButtonLabel");
   const checkbox = document.getElementById("hideProjectionTitlebar");
+  const topCheckbox = document.getElementById("projectionAlwaysOnTop");
   let hiddenTitlebar = false;
+  let alwaysOnTop = false;
 
   // Native close-to-hide actions update this label through the same event.
   function visibility(visible) {
@@ -44,6 +46,21 @@ export function initProjectionWindow({ onShown, savePreference, failure }) {
       checkbox.disabled = false;
     }
   };
+  topCheckbox.onchange = async () => {
+    const next = topCheckbox.checked;
+    topCheckbox.disabled = true;
+    try {
+      await Call.ByName("main.ProjectionService.SetAlwaysOnTop", next);
+      await savePreference({ projectionAlwaysOnTop: next });
+      alwaysOnTop = next;
+    } catch (error) {
+      topCheckbox.checked = alwaysOnTop;
+      await Call.ByName("main.ProjectionService.SetAlwaysOnTop", alwaysOnTop).catch(console.error);
+      failure("Non riesco a salvare i sottotitoli in primo piano.", error);
+    } finally {
+      topCheckbox.disabled = false;
+    }
+  };
   visibility(false);
 
   return {
@@ -58,6 +75,9 @@ export function initProjectionWindow({ onShown, savePreference, failure }) {
       hiddenTitlebar = !!preferences.room.hideProjectionTitlebar;
       checkbox.checked = hiddenTitlebar;
       await Call.ByName("main.ProjectionService.SetTitlebarHidden", hiddenTitlebar);
+      alwaysOnTop = !!preferences.room.projectionAlwaysOnTop;
+      topCheckbox.checked = alwaysOnTop;
+      await Call.ByName("main.ProjectionService.SetAlwaysOnTop", alwaysOnTop);
     },
   };
 }

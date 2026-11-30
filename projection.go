@@ -17,6 +17,7 @@ type ProjectionService struct {
 	restoreWidth int
 	restoreHeight int
 	hideTitlebar bool
+ alwaysOnTop bool
  geometryMu sync.Mutex
  geometryTimer *time.Timer
 }
@@ -50,7 +51,7 @@ func (s *ProjectionService) openLocked() {
 		Height: height,
 		MinWidth: 160,
 		MinHeight: 60,
-		AlwaysOnTop: false,
+		AlwaysOnTop: s.alwaysOnTop,
 		Frameless: s.hideTitlebar,
         BackgroundType: application.BackgroundTypeTranslucent,
         BackgroundColour: application.NewRGBA(0,0,0,0),
@@ -116,6 +117,14 @@ func (s *ProjectionService) SetTitlebarHidden(hidden bool) {
         if err:=setProjectionDWMBorder(screen,hidden);err!=nil {fmt.Println("DWM projection border:",err)}
 		screen.ExecJS(fmt.Sprintf("document.documentElement.classList.toggle('frameless', %t)", hidden))
 	}
+}
+
+// SetAlwaysOnTop updates the native stacking order without recreating the WebView.
+func (s *ProjectionService) SetAlwaysOnTop(enabled bool) {
+ s.mu.Lock()
+ defer s.mu.Unlock()
+ s.alwaysOnTop = enabled
+ if w,ok:=s.app.Window.GetByName("projection");ok { w.SetAlwaysOnTop(enabled) }
 }
 
 // IsTitlebarHidden supplies the drag handle state when the projection page loads.

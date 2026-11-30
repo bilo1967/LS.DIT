@@ -36,6 +36,7 @@ type Preferences struct {
  Room struct {
   InputDeviceID string `json:"inputDeviceId"`
   HideProjectionTitlebar bool `json:"hideProjectionTitlebar"`
+  ProjectionAlwaysOnTop bool `json:"projectionAlwaysOnTop"`
   SubtitleTransparency int `json:"subtitleTransparency"`
   Projection *ProjectionBounds `json:"projection,omitempty"`
  } `json:"room"`

@@ -38,7 +38,7 @@
         <div id="roomControls" class="hidden">
           <div class="join-row"><label class="control-label" for="pinInput">PIN dell'interprete</label><input id="pinInput" inputmode="numeric" maxlength="6" placeholder="000000" autocomplete="off"><button id="joinRoom" class="primary">Connettiti</button></div>
           <button id="openProjection" class="projection-button full"><svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><rect x="2.5" y="3" width="19" height="14" rx="2" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M9 21h6m-3-4v4" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="m10 8 5 2-5 2z" fill="currentColor"/></svg><span id="projectionButtonLabel">Mostra finestra di proiezione</span></button>
-          <label class="projection-options" for="hideProjectionTitlebar"><input type="checkbox" id="hideProjectionTitlebar">Nascondi barra titolo finestra di proiezione</label>
+          <div class="projection-option-row"><label class="projection-options" for="hideProjectionTitlebar"><input type="checkbox" id="hideProjectionTitlebar">Nascondi barra titolo finestra di proiezione</label><label class="projection-options" for="projectionAlwaysOnTop"><input type="checkbox" id="projectionAlwaysOnTop">Sottotitoli in primo piano</label></div>
         </div>
         <div class="device-group">
           <div class="device-row"><label class="audio-label control-label" for="deviceSelect"><span id="deviceIcon" aria-hidden="true"></span><span id="deviceLabel">Dispositivo audio</span></label><select id="deviceSelect"><option value="">Predefinito</option></select><button id="refreshDevice" class="small-button" title="Aggiorna dispositivi">↻</button></div>

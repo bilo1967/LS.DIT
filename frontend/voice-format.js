@@ -80,6 +80,10 @@ export function reviewPunctuation(value) {
   text = text.replace(/[ \t]+\n/g, "\n").replace(/\n[ \t]+/g, "\n");
   text = text.replace(/[ \t]+([.,;:!?])/g, "$1");
   text = text.replace(/([.,;:!?])[ \t]*(?=[^\s.,;:!?])/g, "$1 ");
+  // Opening and closing delimiters should hug their enclosed text, even
+  // when the ASR provides an extra whitespace token.
+  text = text.replace(/([\(“])[ \t]+/gu, "$1");
+  text = text.replace(/[ \t]+([\)”])/gu, "$1");
   text = text.replace(/[ \t]{2,}/g, " ");
   text = text.replace(/([.!?][ \t]+)([a-zà-ÿ])/giu,
     (_, punctuation, letter) => punctuation + letter.toLocaleUpperCase("it-IT"));

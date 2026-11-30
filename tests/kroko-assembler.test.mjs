@@ -76,3 +76,13 @@ test("newline does not create a sentence boundary or force uppercase",()=>{
   assert.equal(a.push("una riga a capo ancora minuscolo"),"Una riga\nancora minuscolo");
   assert.equal(a.push(". poi un esempio"),"Una riga\nancora minuscolo. Poi un esempio");
 });
+
+test('Kroko renders adjacent parentheses and curly quotes without inner spaces',()=>{
+ const rules=[
+  {t:'parentesi aperta',r:' ('},{t:'parentesi chiusa',r:')'},
+  {t:'virgolette apri',r:' “'},{t:'virgolette chiudi',r:'”'}
+ ];
+ const a=createKrokoAssembler(()=>rules);
+ a.push('Una parentesi aperta parola');
+ assert.equal(a.push(' parentesi chiusa e virgolette apri salve virgolette chiudi'),'Una (parola) e “salve”');
+});
