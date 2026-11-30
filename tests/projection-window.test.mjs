@@ -49,7 +49,7 @@ test('automatic video arrival opens rather than toggling an existing view off', 
 
 test('titlebar preference is loaded and changes are saved', async () => {
   const ui = await setup();
-  await ui.controller.applyPreference({ hideProjectionTitlebar: true });
+  await ui.controller.applyPreference({ room: { hideProjectionTitlebar: true } });
   assert.equal(ui.elements.hideProjectionTitlebar.checked, true);
   assert.deepEqual(ui.calls[0], ['main.ProjectionService.SetTitlebarHidden', true]);
   assert.deepEqual(ui.saved, []);
@@ -61,7 +61,7 @@ test('titlebar preference is loaded and changes are saved', async () => {
 
 test('a failed save restores both the checkbox and the native titlebar', async () => {
   const ui = await setup({ saveError: new Error('Cannot write preferences') });
-  await ui.controller.applyPreference({});
+  await ui.controller.applyPreference({ room: {} });
   ui.elements.hideProjectionTitlebar.checked = true;
   await ui.elements.hideProjectionTitlebar.onchange();
   assert.equal(ui.elements.hideProjectionTitlebar.checked, false);
