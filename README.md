@@ -1,6 +1,6 @@
 # LS.DIT
 
-**Sottotitolazione Attiva — DIT** is a portable desktop application for remote live subtitling and respeaking. 
+**Live Subtitles — DIT** is a portable desktop application for remote live subtitling and respeaking. 
 An interpreter/respeaker shares the window containing live captions with a remote room, while listening to the room's audio. The room projects the captions in a separate, freely positionable window. Both operators can exchange chat messages.
 
 **Current status:** Portable Windows app with Kroko Community 64-L/128-L and Kroko Pro 32-L plus external-window capture. Development is on `main`.
