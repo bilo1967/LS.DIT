@@ -3,13 +3,15 @@ import { Stream } from "/wails/runtime.js";
 import { createKrokoAssembler } from "./kroko-assembler.js";
 
 export function initKrokoSpeech({button,status={textContent:""},interim={textContent:""},log,getCommands=()=>[],onTranscript=()=>{},onInterim=()=>{}}) {
- let desired=false, finalText="",revision=0, socket=null, microphone=null, audio=null, worklet=null, mute=null, microphoneId="", publishing=true, sessionStart=0, loading=false;
+ let desired=false, finalText="",revision=0, socket=null, microphone=null, audio=null, worklet=null, mute=null, microphoneId="", publishing=true, sessionStart=0, loading=false, hasStarted=false;
  const assembler=createKrokoAssembler(getCommands);
  const show=()=>{
   button.textContent=loading ? "Caricamento Kroko..." :
     desired ? "Interrompi riconoscimento" : "Avvia riconoscimento";
   button.disabled=loading;
   button.classList?.toggle("is-loading", loading);
+  button.classList?.toggle("recognition-running", desired && !loading);
+  button.classList?.toggle("recognition-stopped", !desired && !loading);
   button.setAttribute?.("aria-busy", String(loading));
  };
  const clearPartial=()=>{interim.textContent="";onInterim("");};
@@ -19,7 +21,9 @@ export function initKrokoSpeech({button,status={textContent:""},interim={textCon
  function setPublishing(enabled){publishing=!!enabled;assembler.discardPending();}
 
  function stop(){
+  const wasActive=desired;
   desired=false;loading=false;show();clearPartial();status.textContent="Riconoscimento interrotto";
+  if(wasActive) log("Riconoscimento interrotto","","recognition-stopped");
   worklet?.disconnect();worklet=null;mute?.disconnect();mute=null;
   audio?.close().catch(()=>{});audio=null;
   microphone?.getTracks().forEach(t=>t.stop());microphone=null;
@@ -88,6 +92,8 @@ export function initKrokoSpeech({button,status={textContent:""},interim={textCon
      };
      audio.createMediaStreamSource(microphone).connect(worklet);
      await audio.resume();
+     log(hasStarted ? "Riconoscimento ripreso" : "Riconoscimento avviato","","recognition-running");
+     hasStarted=true;
      log("Kroko: microfono attivo, riconoscimento in corso","","info");
      status.textContent="Kroko attivo · ascolto in corso";
     } catch(e){log("Microfono Kroko: "+e.message,"","error");stop();}

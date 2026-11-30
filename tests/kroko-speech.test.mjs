@@ -129,3 +129,12 @@ test("Kroko download and ready packets report the selected model",async()=>{
  assert(r.lines.some(row=>row[0]==="Kroko pronto (modello 128-L caricato)"));
  r.speech.stop();
 });
+
+// Recognition changes are logged only for actual transitions, not repeated cleanup.
+test("Kroko logs clear recognition transitions",async()=>{
+ const r=makeRecognizer();
+ await r.speech.start();
+ r.speech.stop();
+ r.speech.stop();
+ assert.deepEqual(r.lines.filter(([message,,level])=>level==="recognition-stopped"),[["Riconoscimento interrotto","","recognition-stopped"]]);
+});

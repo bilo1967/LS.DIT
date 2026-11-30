@@ -157,3 +157,11 @@ label{font-size:12px;font-weight:600;color:#516479}h1{font-size:24px;margin:0 0 
 #settingsDialog #settingsProKey{flex:1 1 0;min-width:0;width:0;margin:0}
 #settingsDialog #settingsProKeyHint{display:block;margin-left:134px;font-size:11px;color:#52697a}
 #settingsDialog #settingsProKeyHint[hidden],#settingsDialog #settingsProKeyRow[hidden]{display:none}
+
+/* Recognition state: red stop action while listening, green start/resume when stopped. */
+#speechTestToggle.recognition-running{background:#a82c27;border-color:#a82c27;color:#fff;font-weight:700}
+#speechTestToggle.recognition-running:hover:not(:disabled){background:#85211d}
+#speechTestToggle.recognition-stopped{background:#176b3a;border-color:#176b3a;color:#fff;font-weight:700}
+#speechTestToggle.recognition-stopped:hover:not(:disabled){background:#11532c}
+.log-entry.recognition-stopped .message{color:#a82c27;font-weight:700}
+.log-entry.recognition-running .message{color:#176b3a;font-weight:700}

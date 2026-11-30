@@ -60,6 +60,7 @@ const essentialLog = /sottotitoli|kroko pronto|kroko pro:|kroko: microfono|scari
 function log(message, technical = "", level = "info") {
   const item = document.createElement("div");
   const visible = level === "error" || level === "transcript" || level === "interim" ||
+    level === "recognition-stopped" || level === "recognition-running" ||
     (level !== "diagnostic" && essentialLog.test(message));
   item.className = "log-entry " + level + (visible ? "" : " diagnostic");
   const time = document.createElement("span");
