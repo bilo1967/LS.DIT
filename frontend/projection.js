@@ -12,6 +12,30 @@ let lastTextRevision = -1;
 let subtitleFontSize = 36;
 let lightTheme = false;
 const themeButton = document.getElementById("themeToggle");
+const transparencySlider = document.getElementById("transparencySlider");
+const transparencyValue = document.getElementById("transparencyValue");
+let savedTransparency = 0;
+// 0% means opaque background; 100% makes only the subtitle backdrop invisible.
+function applyTransparency(percent) {
+  const value = Math.min(100,Math.max(0,Number(percent)||0));
+  transparencySlider.value = String(value);
+  transparencyValue.textContent = value + "%";
+  document.documentElement.style.setProperty("--subtitle-bg-alpha",String(1-value/100));
+}
+transparencySlider.addEventListener("input",() => applyTransparency(transparencySlider.value));
+transparencySlider.addEventListener("change",async () => {
+  const value = Number(transparencySlider.value);
+  try {
+    await Call.ByName("main.ProjectionService.SaveSubtitleTransparency",value);
+    savedTransparency = value;
+  } catch (error) {
+    applyTransparency(savedTransparency);
+    console.error("Salvataggio trasparenza:",error);
+  }
+});
+Call.ByName("main.ProjectionService.SubtitleTransparency")
+  .then(value => {savedTransparency=value;applyTransparency(value)})
+  .catch(console.error);
 themeButton.onclick = () => {
   lightTheme = !lightTheme;
   document.documentElement.classList.toggle("theme-light", lightTheme);

@@ -10,8 +10,9 @@ html,body{margin:0;height:100%;background:#111820;color:#dce7ef;font:13px "Segoe
 #stage{position:relative;width:100%;height:100%;overflow:hidden}
 #projection{position:absolute;display:none;object-fit:fill;max-width:none}
 #textProjection{--subtitle-size:36px;position:absolute;inset:0;overflow:auto;display:none;box-sizing:border-box;padding:16px 28px;color:#f8fafc;background:#0b0b0b;font:600 var(--subtitle-size)/1.32 "Segoe UI",Arial,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
-html.text-mode #textProjection{background:#0b0b0b;color:#fff}
-html.text-mode.theme-light #textProjection{background:#fff;color:#111}
+html.text-mode,html.text-mode body{background:transparent}
+html.text-mode #textProjection{background:rgba(11,11,11,var(--subtitle-bg-alpha,1));color:#fff}
+html.text-mode.theme-light #textProjection{background:rgba(255,255,255,var(--subtitle-bg-alpha,1));color:#111}
 #placeholder{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;box-sizing:border-box;color:#8e9da9}
 #cropToolbar{position:absolute;top:6px;left:6px;z-index:3;display:flex;gap:4px;opacity:0;pointer-events:none;transition:opacity .12s}
 #stage:hover #cropToolbar,#cropToolbar:focus-within,#stage.cropping #cropToolbar{opacity:1;pointer-events:auto}
@@ -23,6 +24,11 @@ html.text-mode.theme-light #textProjection{background:#fff;color:#111}
 html.text-mode #cropButton,html.text-mode #restoreButton,html.text-mode #cropOK,html.text-mode #cropCancel{display:none!important}
 #themeToggle{display:none!important;min-width:110px}
 html.text-mode #themeToggle{display:inline-flex!important}
+#transparencyControl{display:none!important;align-items:center;gap:5px;white-space:nowrap;
+  border:1px solid #6b7f90;border-radius:5px;padding:3px 7px;background:#172633ed;color:#fff;font:12px "Segoe UI",sans-serif}
+html.text-mode #transparencyControl{display:inline-flex!important}
+#transparencySlider{width:96px;min-width:65px;accent-color:#74c7f5;cursor:pointer}
+#transparencyValue{min-width:32px;text-align:right;font-variant-numeric:tabular-nums}
 #fontIncrease,#fontDecrease{display:none!important;font-size:18px!important;font-weight:700!important;min-width:32px;justify-content:center}
 html.text-mode #fontIncrease,html.text-mode #fontDecrease{display:inline-flex!important}
 #projectionDrag{display:none!important;--wails-draggable:drag;cursor:move!important;user-select:none}
@@ -41,6 +47,10 @@ html.frameless #stage.cropping #projectionDrag{display:none!important}
   <div id="cropToolbar" role="toolbar" aria-label="Controlli della proiezione">
     <button id="projectionDrag" type="button" aria-label="Sposta finestra di proiezione" title="Trascina per spostare la finestra"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18m-13-5 4-4 4 4M8 17l4 4 4-4M7 8l-4 4 4 4m10-8 4 4-4 4"/></svg></button>
     <button id="themeToggle" type="button" title="Cambia colori della proiezione">Nero su bianco</button>
+    <label id="transparencyControl" title="Trasparenza dello sfondo (solo sottotitoli testuali)">Trasparenza
+      <input id="transparencySlider" type="range" min="0" max="100" step="5" value="0" aria-label="Trasparenza dello sfondo dei sottotitoli">
+      <output id="transparencyValue" for="transparencySlider">0%</output>
+    </label>
     <button id="fontDecrease" type="button" title="Riduci dimensione sottotitoli" aria-label="Riduci dimensione font">−</button>
     <button id="fontIncrease" type="button" title="Ingrandisci sottotitoli" aria-label="Aumenta dimensione font">+</button>
     <button id="cropButton" type="button" disabled title="Seleziona l'area da mostrare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v15h15M3 6h15v15"/></svg>Crop</button>

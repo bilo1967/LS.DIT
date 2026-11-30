@@ -16,10 +16,13 @@ Preferenze condivise e specifiche dei due ruoli:
   "room": {
     "inputDeviceId": "",
     "hideProjectionTitlebar": false,
+    "subtitleTransparency": 0,
     "projection": { "x": 100, "y": 100, "width": 960, "height": 240 }
   }
 }
 ```
+
+`room.subtitleTransparency` è la trasparenza percentuale (0 = sfondo opaco, 100 = sfondo completamente trasparente), applicata soltanto ai sottotitoli testuali. Con la barra del titolo nascosta viene disabilitato anche il bordo grafico DWM per ottenere una finestra frameless trasparente.
 
 `room.projection` è opzionale: compare dopo il primo spostamento/ridimensionamento della finestra di proiezione. Il valore viene salvato automaticamente (con ritardo per evitare scritture continue) e ripristinato alla successiva apertura. Se cambia la disposizione dei monitor, è possibile eliminarlo per tornare alla posizione iniziale.
 

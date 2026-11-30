@@ -249,3 +249,12 @@ Il modello Kroko e' in kroko.json, campo model (64, 128, pro32).
 La geometria della finestra proiezione viene conservata in room.projection.
 Il vecchio preferences.json non viene migrato.
 I log possono contenere informazioni sensibili: non distribuirli.
+
+TRASPARENZA PROIEZIONE (SOTTOTITOLI TESTUALI)
+------------------------------------------------
+Nella finestra di proiezione testuale, accanto al cambio colori compare lo
+slider Trasparenza (0%=sfondo opaco, 100%=sfondo invisibile).
+Il valore viene salvato in config\\preferences.json, room.subtitleTransparency.
+L'opzione 'Nascondi barra titolo finestra di proiezione' rimuove anche il bordo
+DWM, come verificato nel prototipo Windows. La trasparenza non modifica il
+video della proiezione in modalita' screen share.

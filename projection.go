@@ -52,7 +52,12 @@ func (s *ProjectionService) openLocked() {
 		MinHeight: 60,
 		AlwaysOnTop: false,
 		Frameless: s.hideTitlebar,
+        BackgroundType: application.BackgroundTypeTranslucent,
+        BackgroundColour: application.NewRGBA(0,0,0,0),
 	})
+	// The transparency experiment requires no native DWM border while frameless.
+    // Keep the standard border if the native caption is visible.
+    if err:=setProjectionDWMBorder(screen,s.hideTitlebar);err!=nil {fmt.Println("DWM projection border:",err)}
 	// The system close button also hides; actual app shutdown must still close it.
 	screen.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 		if s.app.Context().Err() != nil {
@@ -108,6 +113,7 @@ func (s *ProjectionService) SetTitlebarHidden(hidden bool) {
 	s.hideTitlebar = hidden
 	if screen, ok := s.app.Window.GetByName("projection"); ok {
 		screen.SetFrameless(hidden)
+        if err:=setProjectionDWMBorder(screen,hidden);err!=nil {fmt.Println("DWM projection border:",err)}
 		screen.ExecJS(fmt.Sprintf("document.documentElement.classList.toggle('frameless', %t)", hidden))
 	}
 }
@@ -117,6 +123,25 @@ func (s *ProjectionService) IsTitlebarHidden() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.hideTitlebar
+}
+
+// SubtitleTransparency returns the saved transparency percentage for textual
+// subtitles only; the streamed-video projection is not affected.
+func (*ProjectionService) SubtitleTransparency() int {
+ p:=defaultPreferences()
+ if err:=readJSON("preferences.json",&p);err!=nil{return 0}
+ return p.Room.SubtitleTransparency
+}
+
+// SaveSubtitleTransparency persists the slider without replacing other preferences.
+func (*ProjectionService) SaveSubtitleTransparency(value int) error {
+ if value<0 || value>100{return fmt.Errorf("trasparenza non valida: %d",value)}
+ preferencesFileMu.Lock()
+ defer preferencesFileMu.Unlock()
+ p:=defaultPreferences()
+ if err:=readJSON("preferences.json",&p);err!=nil{return err}
+ p.Room.SubtitleTransparency=value
+ return saveJSON("preferences.json",p)
 }
 
 // ApplyCrop keeps the original window size for Restore, then fits the selection.

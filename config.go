@@ -36,6 +36,7 @@ type Preferences struct {
  Room struct {
   InputDeviceID string `json:"inputDeviceId"`
   HideProjectionTitlebar bool `json:"hideProjectionTitlebar"`
+  SubtitleTransparency int `json:"subtitleTransparency"`
   Projection *ProjectionBounds `json:"projection,omitempty"`
  } `json:"room"`
 }
@@ -187,6 +188,7 @@ func (*ConfigService) LoadPreferences() (Preferences, error) {
 	err := readJSON("preferences.json", &p)
 	if errors.Is(err, os.ErrNotExist) { return p, nil }
  if p.Room.Projection!=nil && !p.Room.Projection.valid() { p.Room.Projection=nil }
+ if p.Room.SubtitleTransparency<0 || p.Room.SubtitleTransparency>100 {p.Room.SubtitleTransparency=0}
 	return p, err
 }
 
@@ -196,11 +198,13 @@ func (*ConfigService) SavePreferences(p Preferences) error {
  defer preferencesFileMu.Unlock()
  if p.Common.Role!="interpreter" && p.Common.Role!="room" { return errors.New("ruolo non valido") }
  if p.Room.Projection!=nil && !p.Room.Projection.valid() { return errors.New("dimensioni proiezione non valide") }
+ if p.Room.SubtitleTransparency<0 || p.Room.SubtitleTransparency>100 {return errors.New("trasparenza proiezione non valida")}
  // Preserve geometry updated by the native projection window.
  current:=defaultPreferences()
  if err:=readJSON("preferences.json",&current);err==nil {
   // The native projection window is the sole owner of saved geometry.
   p.Room.Projection=current.Room.Projection
+  p.Room.SubtitleTransparency=current.Room.SubtitleTransparency
  }
  return saveJSON("preferences.json", p)
 }
