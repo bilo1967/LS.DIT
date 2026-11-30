@@ -70,14 +70,14 @@ config\signaling.json
   Attenzione: eventuali credenziali TURN sono memorizzate in chiaro.
 
 config\preferences.json
-  role                       Ultimo ruolo selezionato.
-  inputDeviceId              Microfono preferito della Sala.
-  outputDeviceId             Uscita audio/cuffie dell'Interprete.
-  interpreterMicrophoneId    Microfono per il riconoscimento Kroko.
-  hideProjectionTitlebar     Nasconde la barra del titolo della
-                             finestra di proiezione (true/false).
-  Queste preferenze sono normalmente gestite dall'interfaccia.
-  Gli identificativi audio possono cambiare da un PC all'altro.
+  common.role                  Ultimo ruolo selezionato.
+  interpreter.outputDeviceId   Uscita audio/cuffie dell'Interprete.
+  interpreter.microphoneId     Microfono usato dal riconoscimento.
+  room.inputDeviceId          Ingresso audio della Sala.
+  room.hideProjectionTitlebar Nasconde la barra titolo della proiezione.
+  room.projection             Coordinate x/y e dimensioni width/height,
+                              salvate automaticamente (se presenti).
+  Il vecchio formato preferences.json non viene migrato.
 
 config\voice-commands.json
   Contiene le frasi riconosciute e le relative sostituzioni.
@@ -90,10 +90,15 @@ config\kroko.json
   espressi in SECONDI:
 
   {
+    "model": "64",
     "rule1MinTrailingSilence": 0.25,
     "rule2MinTrailingSilence": 0.125,
     "rule3MinUtteranceLength": 10
   }
+
+  model
+    Modello scelto: "64" (Community 64-L predefinito), "128" oppure
+    "pro32" (richiede una chiave Pro).
 
   rule1MinTrailingSilence
     Durata del silenzio necessaria a chiudere un segmento quando il
@@ -138,9 +143,10 @@ config\kroko.json
 DIAGNOSTICA DEL RICONOSCIMENTO
 ------------------------------
 
-Durante le prove, l'Interprete salva automaticamente due file:
-  logs\\kroko-final-segments.txt
-  logs\\kroko-debug.jsonl
+Solo se la directory debug esiste accanto all'eseguibile, l'Interprete
+registra i risultati dettagliati in:
+  debug\kroko-final-segments.txt
+  debug\kroko-debug.jsonl
 
 Il primo contiene SOLO i risultati definitivi di Kroko, uno per riga,
 nel loro ordine originale. Non vengono eseguiti trim, sostituzioni delle
@@ -229,3 +235,17 @@ Non pubblicare config\\kroko-pro.key, ne' condividere la propria chiave.
 Kroko Pro e Community condividono le tre soglie di fine segmento definite
 in config\\kroko.json. Le modifiche hanno effetto al prossimo avvio del
 riconoscimento.
+
+
+LOG FACOLTATIVI E NUOVA CONFIGURAZIONE
+------------------------------------
+Per salvare il registro eventi, creare la cartella logs accanto a LS.DIT.exe.
+I log sono separati per ruolo/sessione: YYYYMMDD-HHMMSS-interpreter.log oppure -room.log.
+Per la diagnostica Kroko creare la cartella debug: kroko-debug.jsonl e
+kroko-final-segments.txt vengono scritti solo se debug esiste.
+LS.DIT non crea automaticamente queste cartelle.
+preferences.json contiene le sezioni common, interpreter e room.
+Il modello Kroko e' in kroko.json, campo model (64, 128, pro32).
+La geometria della finestra proiezione viene conservata in room.projection.
+Il vecchio preferences.json non viene migrato.
+I log possono contenere informazioni sensibili: non distribuirli.

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+ "sync"
 )
 
 // ICEServer describes a STUN or TURN endpoint. TURN credentials are local only.
@@ -25,15 +26,32 @@ type SignalingConfig struct {
 	ICEServers []ICEServer `json:"iceServers"`
 }
 
-// Preferences stores only role-specific choices, not connection secrets.
+// Preferences groups shared values and independent role-specific choices.
 type Preferences struct {
-	Role          string `json:"role"`
-	InputDeviceID string `json:"inputDeviceId"`
-	OutputDeviceID string `json:"outputDeviceId"`
-	InterpreterMicrophoneID string `json:"interpreterMicrophoneId"`
- KrokoModel string `json:"krokoModel,omitempty"`
-	HideProjectionTitlebar bool `json:"hideProjectionTitlebar"`
+ Common struct { Role string `json:"role"` } `json:"common"`
+ Interpreter struct {
+  OutputDeviceID string `json:"outputDeviceId"`
+  MicrophoneID string `json:"microphoneId"`
+ } `json:"interpreter"`
+ Room struct {
+  InputDeviceID string `json:"inputDeviceId"`
+  HideProjectionTitlebar bool `json:"hideProjectionTitlebar"`
+  Projection *ProjectionBounds `json:"projection,omitempty"`
+ } `json:"room"`
 }
+
+type ProjectionBounds struct {
+ X int `json:"x"`
+ Y int `json:"y"`
+ Width int `json:"width"`
+ Height int `json:"height"`
+}
+func (b ProjectionBounds) valid() bool {
+ return b.Width>=160 && b.Width<=16384 && b.Height>=60 && b.Height<=16384 &&
+  b.X>=-100000 && b.X<=100000 && b.Y>=-100000 && b.Y<=100000
+}
+
+var preferencesFileMu sync.Mutex
 
 // ConfigService reads and writes only config/ beside the executable.
 type ConfigService struct{}
@@ -92,7 +110,9 @@ func defaultSignaling() SignalingConfig {
 }
 
 func defaultPreferences() Preferences {
-	return Preferences{Role: "interpreter", KrokoModel: "64"}
+	p:=Preferences{}
+ p.Common.Role="interpreter"
+ return p
 }
 
 func readJSON(file string, value any) error {
@@ -166,15 +186,31 @@ func (*ConfigService) LoadPreferences() (Preferences, error) {
 	p := defaultPreferences()
 	err := readJSON("preferences.json", &p)
 	if errors.Is(err, os.ErrNotExist) { return p, nil }
-	if p.Role == "project" { p.Role = "interpreter" }
-	if p.Role == "receive" { p.Role = "room" }
- if p.KrokoModel == "" { p.KrokoModel = "64" }
+ if p.Room.Projection!=nil && !p.Room.Projection.valid() { p.Room.Projection=nil }
 	return p, err
 }
 
 // SavePreferences persists the local device and role preferences.
 func (*ConfigService) SavePreferences(p Preferences) error {
-	if p.Role != "interpreter" && p.Role != "room" { return errors.New("ruolo non valido") }
- if p.KrokoModel!="pro32" {if _,err:=krokoModelForID(p.KrokoModel);err!=nil{return err}}
-	return saveJSON("preferences.json", p)
+ preferencesFileMu.Lock()
+ defer preferencesFileMu.Unlock()
+ if p.Common.Role!="interpreter" && p.Common.Role!="room" { return errors.New("ruolo non valido") }
+ if p.Room.Projection!=nil && !p.Room.Projection.valid() { return errors.New("dimensioni proiezione non valide") }
+ // Preserve geometry updated by the native projection window.
+ current:=defaultPreferences()
+ if err:=readJSON("preferences.json",&current);err==nil && p.Room.Projection==nil {
+  p.Room.Projection=current.Room.Projection
+ }
+ return saveJSON("preferences.json", p)
+}
+
+// SaveProjectionBounds persists the room geometry without replacing other settings.
+func (*ConfigService) SaveProjectionBounds(bounds ProjectionBounds) error {
+ preferencesFileMu.Lock()
+ defer preferencesFileMu.Unlock()
+ if !bounds.valid() { return errors.New("dimensioni proiezione non valide") }
+ p:=defaultPreferences()
+ if err:=readJSON("preferences.json",&p);err!=nil && !errors.Is(err,os.ErrNotExist) { return err }
+ p.Room.Projection=&bounds
+ return saveJSON("preferences.json",p)
 }

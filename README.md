@@ -41,6 +41,9 @@ The remote video is transferred to the room's separate display via a second, loc
 
 ## Setup and portable configuration
 
+Create `logs/` beside the executable to enable per-session panel logs; create `debug/` to enable detailed Kroko diagnostics. Neither directory is created automatically. `preferences.json` now separates `common`, `interpreter`, and `room`; `kroko.json` holds both the selected model and endpoint thresholds. The room's projection window remembers its size and position. See [configuration details](docs/configuration.md).
+
+
 **Setup** opens a fixed-height dialog with audio device selection, PeerJS signaling options and an independently scrollable list of STUN/TURN servers. Save and Cancel remain accessible at the bottom.
 
 LS.DIT uses one portable configuration directory alongside the executable:

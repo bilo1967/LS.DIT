@@ -39,3 +39,19 @@ func TestKrokoConfigValidation(t *testing.T) {
  cfg.Rule3MinUtteranceLength = 0
  if err := cfg.validate(); err == nil { t.Fatal("invalid max utterance accepted") }
 }
+
+func TestPreferencesAndKrokoModelDefaults(t *testing.T) {
+ p:=defaultPreferences()
+ if p.Common.Role!="interpreter" {t.Fatal("unexpected default role")}
+ if p.Room.Projection!=nil {t.Fatal("new installation must not force projection bounds")}
+ k:=defaultKrokoConfig()
+ if k.Model!="64" {t.Fatal("default model must be Community 64-L")}
+ k.Model="invalid"
+ if err:=k.validate();err==nil {t.Fatal("invalid model accepted")}
+}
+func TestProjectionBoundsValidation(t *testing.T) {
+ for _,v:=range []ProjectionBounds{{X:-200,Y:30,Width:960,Height:240},{X:0,Y:0,Width:160,Height:60}} {
+  if !v.valid(){t.Fatalf("valid bounds rejected: %+v",v)}
+ }
+ if (ProjectionBounds{Width:20,Height:20}).valid(){t.Fatal("invalid projection bounds accepted")}
+}

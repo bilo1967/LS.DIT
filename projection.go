@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"sync"
+ "time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -16,6 +17,8 @@ type ProjectionService struct {
 	restoreWidth int
 	restoreHeight int
 	hideTitlebar bool
+ geometryMu sync.Mutex
+ geometryTimer *time.Timer
 }
 
 // Open creates or reveals the independent subtitle projection window.
@@ -34,12 +37,17 @@ func (s *ProjectionService) openLocked() {
 		return
 	}
 	s.cropped = false
+ prefs:=defaultPreferences()
+ _=readJSON("preferences.json",&prefs)
+ bounds:=prefs.Room.Projection
+ width,height:=960,240
+ if bounds!=nil && bounds.valid(){width,height=bounds.Width,bounds.Height}
 	screen := s.app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name: "projection",
 		Title: fmt.Sprintf("LS.DIT - Proiezione (build %s)", buildNumber),
 		URL: "http://wails.localhost/projection.html",
-		Width: 960,
-		Height: 240,
+		Width: width,
+		Height: height,
 		MinWidth: 160,
 		MinHeight: 60,
 		AlwaysOnTop: false,
@@ -54,7 +62,23 @@ func (s *ProjectionService) openLocked() {
 		screen.Hide()
 		s.publishVisibility(false)
 	})
-	screen.Center()
+ // Window geometry is persistent only for the Sala role.
+ if bounds!=nil && bounds.valid(){screen.SetPosition(bounds.X,bounds.Y)}else{screen.Center()}
+ // Wails native move/resize events are already debounced; coalesce disk writes further.
+ remember:=func(event *application.WindowEvent) {
+   x,y:=screen.Position()
+   w,h:=screen.Size()
+   next:=ProjectionBounds{X:x,Y:y,Width:w,Height:h}
+   if !next.valid(){return}
+   s.geometryMu.Lock()
+   if s.geometryTimer!=nil{s.geometryTimer.Stop()}
+   s.geometryTimer=time.AfterFunc(650*time.Millisecond,func(){
+     if err:=(&ConfigService{}).SaveProjectionBounds(next);err!=nil{fmt.Println("Projection geometry:",err)}
+   })
+   s.geometryMu.Unlock()
+ }
+ screen.OnWindowEvent(events.Common.WindowDidMove,remember)
+ screen.OnWindowEvent(events.Common.WindowDidResize,remember)
 	screen.Show()
 	s.publishVisibility(true)
 }
@@ -125,4 +149,17 @@ func (s *ProjectionService) Restore() {
 		screen.SetSize(s.restoreWidth, s.restoreHeight)
 	}
 	s.cropped = false
+}
+
+// FlushGeometry persists the latest bounds on shutdown, even during the debounce interval.
+func (s *ProjectionService) FlushGeometry() {
+ screen,ok:=s.app.Window.GetByName("projection")
+ if !ok{return}
+ s.geometryMu.Lock()
+ if s.geometryTimer!=nil{s.geometryTimer.Stop();s.geometryTimer=nil}
+ s.geometryMu.Unlock()
+ x,y:=screen.Position()
+ w,h:=screen.Size()
+ b:=ProjectionBounds{X:x,Y:y,Width:w,Height:h}
+ if b.valid() {if err:=(&ConfigService{}).SaveProjectionBounds(b);err!=nil{fmt.Println("Projection geometry:",err)}}
 }

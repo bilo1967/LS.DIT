@@ -4,7 +4,7 @@ import (
  "encoding/json"
  "fmt"
  "os"
- "path/filepath"
+ "errors"
  "sync"
  "strings"
  "time"
@@ -21,10 +21,8 @@ var krokoDebugMu sync.Mutex
 func appendKrokoDebug(kind string, payload any) error {
  krokoDebugMu.Lock()
  defer krokoDebugMu.Unlock()
- exe, err := os.Executable()
- if err != nil { return err }
- dir := filepath.Join(filepath.Dir(exe), "logs")
- if err := os.MkdirAll(dir, 0700); err != nil { return err }
+ dir, enabled, err := existingPortableDirectory("debug")
+ if err != nil || !enabled { return err }
  path := filepath.Join(dir, "kroko-debug.jsonl")
  file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
  if err != nil { return err }
@@ -61,15 +59,18 @@ func finalSegmentLine(raw string) string {
 // appendKrokoFinalSegment stores the recognizer's final output before any
 // voice-command substitution, trimming, or sentence formatting.
 func appendKrokoFinalSegment(raw string) error {
- exe, err := os.Executable()
- if err != nil { return err }
- return writeKrokoFinalSegment(filepath.Join(filepath.Dir(exe), "logs"), raw)
+ dir, enabled, err := existingPortableDirectory("debug")
+ if err != nil || !enabled { return err }
+ return writeKrokoFinalSegment(dir, raw)
 }
 
 func writeKrokoFinalSegment(dir, raw string) error {
  krokoDebugMu.Lock()
  defer krokoDebugMu.Unlock()
- if err := os.MkdirAll(dir, 0700); err != nil { return err }
+ info,err:=os.Stat(dir)
+ if errors.Is(err,os.ErrNotExist) { return nil }
+ if err!=nil {return err}
+ if !info.IsDir(){return fmt.Errorf("debug path is not a directory")}
  path := filepath.Join(dir, "kroko-final-segments.txt")
  file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600)
  if err != nil { return err }

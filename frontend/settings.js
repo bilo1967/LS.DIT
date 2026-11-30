@@ -1,4 +1,4 @@
-// Editable connection and per-PC preferences for SA.DIT.
+// Editable connection and per-PC preferences for LS.DIT.
 import { Call } from "/wails/runtime.js";
 
 const $ = (id) => document.getElementById(id);
@@ -7,6 +7,7 @@ const invoke = (method, value) =>
 
 let signaling;
 let preferences;
+let kroko;
 let app;
 
 function addICE(item = {}) {
@@ -44,7 +45,12 @@ function selectedICE() {
 }
 
 async function savePrefs(partial) {
-  preferences = { ...preferences, ...partial };
+  preferences = {
+    ...preferences,
+    common:{...preferences.common,...partial.common},
+    interpreter:{...preferences.interpreter,...partial.interpreter},
+    room:{...preferences.room,...partial.room}
+  };
   await invoke("SavePreferences", preferences);
 }
 
@@ -57,7 +63,7 @@ async function showSettings() {
   for (const server of signaling.iceServers || []) addICE(server);
   await updateDeviceOptions();
   $("settingsModelsFieldset").hidden = app.getRole() !== "interpreter";
-  $("settingsKrokoModel").value = preferences.krokoModel || "64";
+  $("settingsKrokoModel").value = kroko.model || "64";
   $("settingsProKey").value = "";
   updateProKeyVisibility();
   $("settingsError").textContent = "";
@@ -83,7 +89,7 @@ async function updateDeviceOptions() {
   $("settingsAudioLegend").textContent = interpreter ? "Dispositivi audio" : "Dispositivo audio";
   $("settingsDeviceLabel").innerHTML = interpreter ? headphonesIcon() + "Cuffie" : "Dispositivo preferito";
   const select = $("settingsDevice");
-  const current = interpreter ? preferences.outputDeviceId : preferences.inputDeviceId;
+  const current = interpreter ? preferences.interpreter.outputDeviceId : preferences.room.inputDeviceId;
   select.replaceChildren(...[...$("deviceSelect").options].map(o => new Option(o.textContent, o.value)));
   select.value = [...select.options].some(o=>o.value===current) ? current : "";
   // The interpreter has two independent devices: floor playback and Kroko capture.
@@ -92,7 +98,7 @@ async function updateDeviceOptions() {
   $("settingsMicrophoneLabel").innerHTML = microphoneIcon() + "Microfono";
   if (interpreter) {
     const microphone = $("settingsMicrophone");
-    const selected = microphone.value || preferences.interpreterMicrophoneId || "";
+    const selected = microphone.value || preferences.interpreter.microphoneId || "";
     let inputs = await navigator.mediaDevices.enumerateDevices();
     if (inputs.filter(d=>d.kind==="audioinput"&&d.deviceId&&d.deviceId!=="default").length === 0) {
       try {
@@ -122,15 +128,19 @@ async function saveDialog(event) {
     signaling = next;
     app.setSignaling(signaling);
     const chosenDevice = $("settingsDevice").value;
-    const oldMicrophone = preferences.interpreterMicrophoneId || "";
+    const oldMicrophone = preferences.interpreter.microphoneId || "";
     const chosenMicrophone = $("settingsMicrophone").value;
-    const previousModel = preferences.krokoModel || "64";
+    const previousModel = kroko.model || "64";
     const chosenModel = $("settingsKrokoModel").value;
     if (app.getRole() === "interpreter" && $("settingsProKey").value.trim())
       await invoke("SaveProKey", $("settingsProKey").value.trim());
+    if (app.getRole() === "interpreter" && chosenModel !== kroko.model) {
+      await invoke("SaveKroko", {...kroko,model:chosenModel});
+      kroko.model=chosenModel;
+    }
     await savePrefs(app.getRole() === "room"
-      ? {inputDeviceId:chosenDevice}
-      : {outputDeviceId:chosenDevice, interpreterMicrophoneId:chosenMicrophone, krokoModel:$("settingsKrokoModel").value});
+      ? {room:{inputDeviceId:chosenDevice}}
+      : {interpreter:{outputDeviceId:chosenDevice,microphoneId:chosenMicrophone}});
     if (app.getRole() === "interpreter") await app.setInterpreterMicrophone(chosenMicrophone);
     app.chooseDevice(chosenDevice);
     if (app.getRole() === "interpreter" && previousModel !== chosenModel && app.isKrokoActive() && oldMicrophone === chosenMicrophone)
@@ -146,6 +156,7 @@ export async function initSettings(interfaceAPI) {
   app = interfaceAPI;
   signaling = await invoke("LoadSignaling");
   preferences = await invoke("LoadPreferences");
+  kroko = await invoke("LoadKroko");
   app.setSignaling(signaling);
   app.setPreferences(preferences);
   $("openSettings").addEventListener("click", showSettings);

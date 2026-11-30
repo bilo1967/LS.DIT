@@ -19,6 +19,7 @@ const krokoSampleRate = 16000
 
 // KrokoConfig exposes endpoint timing for experiments without recompilation.
 type KrokoConfig struct {
+ Model string `json:"model"`
  Rule1MinTrailingSilence float32 `json:"rule1MinTrailingSilence"`
  Rule2MinTrailingSilence float32 `json:"rule2MinTrailingSilence"`
  Rule3MinUtteranceLength float32 `json:"rule3MinUtteranceLength"`
@@ -26,6 +27,7 @@ type KrokoConfig struct {
 
 func defaultKrokoConfig() KrokoConfig {
  return KrokoConfig{
+  Model: "64",
   Rule1MinTrailingSilence: 0.25,
   Rule2MinTrailingSilence: 0.125,
   Rule3MinUtteranceLength: 10,
@@ -39,6 +41,7 @@ func (cfg KrokoConfig) validate() error {
    return errors.New("kroko.json: endpoint timing must be within (0, 120] seconds")
   }
  }
+ if cfg.Model!="pro32" {if _,err:=krokoModelForID(cfg.Model);err!=nil{return err}}
  return nil
 }
 
@@ -46,6 +49,15 @@ func loadKrokoConfig() (KrokoConfig, error) {
  cfg := defaultKrokoConfig()
  if err := readJSON("kroko.json", &cfg); err != nil { return cfg, err }
  return cfg, cfg.validate()
+}
+
+// LoadKroko exposes model selection and timing from kroko.json to Setup.
+func (*ConfigService) LoadKroko() (KrokoConfig,error) { return loadKrokoConfig() }
+
+// SaveKroko validates the selected model and all three endpoint settings.
+func (*ConfigService) SaveKroko(cfg KrokoConfig) error {
+ if err:=cfg.validate();err!=nil{return err}
+ return saveJSON("kroko.json",cfg)
 }
 
 // One recognizer per audio session. Decoder runs on its stream handler goroutine,
@@ -59,19 +71,16 @@ func registerKrokoStream(app *application.App) {
 
   executable, err := os.Executable()
   if err != nil { _ = conn.SendJSON(map[string]string{"type":"error","message":err.Error()}); return }
-  prefs:=defaultPreferences()
-  if err:=readJSON("preferences.json",&prefs);err!=nil && !errors.Is(err,os.ErrNotExist) {
-   _=conn.SendJSON(map[string]string{"type":"error","message":fmt.Sprintf("Preferenze Kroko: %v",err)})
-   return
-  }
-  if prefs.KrokoModel=="pro32" {
+  settings,err:=loadKrokoConfig()
+  if err!=nil { _=conn.SendJSON(map[string]string{"type":"error","message":fmt.Sprintf("Configurazione Kroko: %v",err)}); return }
+  if settings.Model=="pro32" {
    err:=runKrokoPro(conn,filepath.Dir(executable),func(phase string,bytes int64){
     _=conn.SendJSON(map[string]any{"type":"download","phase":phase,"model":"Pro 32","bytes":bytes})
    })
    if err!=nil{_=conn.SendJSON(map[string]string{"type":"error","message":fmt.Sprintf("Kroko Pro: %v",err)})}
    return
   }
-  model,err:=krokoModelForID(prefs.KrokoModel)
+  model,err:=krokoModelForID(settings.Model)
   if err!=nil{_=conn.SendJSON(map[string]string{"type":"error","message":err.Error()});return}
   modelDir,err:=krokoDownloadAndPrepare(filepath.Dir(executable),model,func(phase string, bytes int64){
    _=conn.SendJSON(map[string]any{"type":"download","phase":phase,"model":model.ID,"bytes":bytes})
@@ -81,11 +90,7 @@ func registerKrokoStream(app *application.App) {
    return
   }
 
-  endpoint, err := loadKrokoConfig()
-  if err != nil {
-   _ = conn.SendJSON(map[string]string{"type":"error","message":fmt.Sprintf("Configurazione Kroko: %v", err)})
-   return
-  }
+  endpoint := settings
   cfg := sherpa.OnlineRecognizerConfig{}
   cfg.FeatConfig = sherpa.FeatureConfig{SampleRate:krokoSampleRate,FeatureDim:80}
   cfg.ModelConfig.Transducer.Encoder = filepath.Join(modelDir,"encoder.onnx")

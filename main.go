@@ -31,6 +31,7 @@ func main() {
 			application.NewService(&ConfigService{}),
             application.NewService(&VoiceCommandsService{}),
             application.NewService(&KrokoDiagnosticsService{}),
+            application.NewService(&LogService{}),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(content),
@@ -61,6 +62,7 @@ func main() {
 			window.ExecJS("window.dispatchEvent(new Event('sadit:main-closing'))")
 			go func() {
 				time.Sleep(350 * time.Millisecond)
+                projection.FlushGeometry()
 				app.Quit()
 			}()
 		})

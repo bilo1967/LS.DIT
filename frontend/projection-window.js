@@ -55,7 +55,7 @@ export function initProjectionWindow({ onShown, savePreference, failure }) {
     },
     // Apply saved preferences before the window is created, or to a live view.
     async applyPreference(preferences) {
-      hiddenTitlebar = !!preferences.hideProjectionTitlebar;
+      hiddenTitlebar = !!preferences.room.hideProjectionTitlebar;
       checkbox.checked = hiddenTitlebar;
       await Call.ByName("main.ProjectionService.SetTitlebarHidden", hiddenTitlebar);
     },

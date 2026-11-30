@@ -35,3 +35,9 @@ func TestFinalSegmentFileAppendsOneLinePerResult(t *testing.T) {
   t.Fatalf("got %q want %q",got,want)
  }
 }
+
+func TestDebugDirectoryIsNotCreated(t *testing.T) {
+ dir:=filepath.Join(t.TempDir(),"absent")
+ if err:=writeKrokoFinalSegment(dir,"test");err!=nil {t.Fatal(err)}
+ if _,err:=os.Stat(dir);!os.IsNotExist(err) {t.Fatalf("unexpected directory creation: %v",err)}
+}

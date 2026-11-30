@@ -9,6 +9,12 @@ const $ = id => document.getElementById(id);
 let role = null;
 let signaling = null, preferences = {};
 let savePrefs = async () => {};
+// Serialize native writes so role switches and per-session files remain ordered.
+let logWriteQueue = Promise.resolve();
+function persistLog(method,...args) {
+  logWriteQueue=logWriteQueue.then(()=>Call.ByName("main.LogService."+method,...args))
+    .catch(error=>console.warn("LS.DIT log file:",error));
+}
 let peer = null, data = null, media = null;
 let localStream = null, remoteStream = null;
 let busy = false;
@@ -39,7 +45,7 @@ const projectionEmit = (name, payload={}) => Events.Emit("sadit:projection:" + n
 
 const projectionWindow = initProjectionWindow({
   onShown: () => { if (remoteStream && !projectionConnected) probeProjection(); },
-  savePreference: partial => savePrefs(partial),
+  savePreference: partial => savePrefs({room:partial}),
   failure,
 });
 
@@ -112,6 +118,7 @@ function log(message, technical = "", level = "info") {
   }
   $("log").append(item);
   $("log").scrollTop = $("log").scrollHeight;
+  if (role) persistLog("AppendLog",String(message),String(technical),String(level));
 }
 // Update the single provisional entry instead of flooding the event log.
 function logInterim(text) {
@@ -128,6 +135,7 @@ function logInterim(text) {
     $("log").append(interimLogEntry);
   }
   interimLogEntry.querySelector(".message").textContent = "Parziale: " + text;
+  if (role) persistLog("AppendLog","Parziale: "+text,"","interim");
   $("log").scrollTop = $("log").scrollHeight;
 }
 function failure(description, error) {
@@ -154,6 +162,7 @@ function newRole(next) {
   speechTest.stop();
   disconnect(false);
   role = next;
+  persistLog("StartSession",role);
   $("openVoiceCommands").classList.add("hidden");
   $("roleScreen").classList.add("hidden");
   $("workspace").classList.remove("hidden");
@@ -169,7 +178,7 @@ function newRole(next) {
   refreshDevices(true);
   setStatus("Non connesso");
   log(role === "interpreter" ? "Modalità Interprete pronta." : "Modalità Sala pronta.");
-  savePrefs({role: next}).catch(e => log("Non riesco a memorizzare il ruolo.", e.message, "error"));
+  savePrefs({common:{role:next}}).catch(e => log("Non riesco a memorizzare il ruolo.", e.message, "error"));
 }
 function peerOptions() {
   return {
@@ -294,7 +303,7 @@ async function chooseAudioSink(deviceId) {
 }
 async function refreshDevices(requestPermission = false) {
   const select = $("deviceSelect");
-  const selected = select.value || (role === "room" ? preferences.inputDeviceId : preferences.outputDeviceId) || "";
+  const selected = select.value || (role === "room" ? preferences.room.inputDeviceId : preferences.interpreter.outputDeviceId) || "";
   select.replaceChildren(new Option("Predefinito", ""));
   try {
     let devices = await navigator.mediaDevices.enumerateDevices();
@@ -449,6 +458,7 @@ async function prioritizeTextEncoding(call, label) {
 }
 
 async function startInterpreter() {
+  persistLog("StartSession","interpreter");
   if (busy) return;
   sessionMode = "external";
   $("startIntegrated").disabled = true;
@@ -515,6 +525,7 @@ async function startInterpreter() {
 
 // Integrated mode publishes text while still receiving the floor audio from the room.
 function startIntegrated() {
+  persistLog("StartSession","interpreter");
   if (busy) return;
   if (!speechTest.supported) {
     failure("Kroko non disponibile.");
@@ -602,6 +613,7 @@ function reserveIncomingVideoChannel(stream) {
 }
 
 async function joinRoom() {
+  persistLog("StartSession","room");
   if (busy) return;
   const pin = $("pinInput").value.trim();
   if (!/^\d{6}$/.test(pin)) { failure("Inserisci il PIN di sei cifre dell'interprete."); return; }
@@ -1001,12 +1013,12 @@ async function chooseRoomInput(deviceId) {
 $("deviceSelect").onchange = async () => {
   const select = $("deviceSelect");
   const id = select.value;
-  const previous = role === "room" ? (preferences.inputDeviceId || "") : (preferences.outputDeviceId || "");
+  const previous = role === "room" ? (preferences.room.inputDeviceId || "") : (preferences.interpreter.outputDeviceId || "");
   select.disabled = true;
   try {
     if (role === "room") await chooseRoomInput(id);
     else if (role === "interpreter") await chooseAudioSink(id);
-    await savePrefs(role === "room" ? {inputDeviceId:id} : {outputDeviceId:id});
+    await savePrefs(role === "room" ? {room:{inputDeviceId:id}} : {interpreter:{outputDeviceId:id}});
   } catch(e) {
     select.value = previous;
     failure("Non riesco a cambiare il dispositivo audio.", e);
@@ -1024,7 +1036,7 @@ try {
     setSignaling: cfg => { signaling=cfg; },
     setPreferences: prefs => {
       preferences = prefs;
-      speechTest.setMicrophoneId(prefs.interpreterMicrophoneId || "");
+      speechTest.setMicrophoneId(prefs.interpreter.microphoneId || "");
       projectionWindow.applyPreference(prefs).catch(e => failure("Non riesco ad applicare le preferenze della proiezione.", e));
     },
     chooseDevice: id => { $("deviceSelect").value=id; if(role==="interpreter")chooseAudioSink(id); },
@@ -1035,7 +1047,9 @@ try {
   });
   savePrefs = async partial => {
     await config.savePrefs(partial);
-    Object.assign(preferences,partial);
+    if (partial.common) Object.assign(preferences.common,partial.common);
+    if (partial.room) Object.assign(preferences.room,partial.room);
+    if (partial.interpreter) Object.assign(preferences.interpreter,partial.interpreter);
   };
 } catch(e) {
   failure("Non riesco a leggere le impostazioni.",e);

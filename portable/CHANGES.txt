@@ -44,3 +44,7 @@ Le funzionalita' sperimentali possono subire modifiche.
 
 - Kroko Pro 32-L: stessi parametri di endpoint detection dei Community,
   letti da config\\kroko.json (rule1, rule2 e rule3).
+
+- Log opzionali: cartelle logs (registro per sessione) e debug (diagnostica Kroko).
+- Preferenze separate per common/interpreter/room; modello Kroko in kroko.json.
+- Posizione e dimensioni della finestra di proiezione memorizzate automaticamente.
