@@ -198,7 +198,8 @@ func (*ConfigService) SavePreferences(p Preferences) error {
  if p.Room.Projection!=nil && !p.Room.Projection.valid() { return errors.New("dimensioni proiezione non valide") }
  // Preserve geometry updated by the native projection window.
  current:=defaultPreferences()
- if err:=readJSON("preferences.json",&current);err==nil && p.Room.Projection==nil {
+ if err:=readJSON("preferences.json",&current);err==nil {
+  // The native projection window is the sole owner of saved geometry.
   p.Room.Projection=current.Room.Projection
  }
  return saveJSON("preferences.json", p)
