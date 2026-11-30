@@ -15,6 +15,10 @@ small{color:#536477}
 <fieldset><legend>Cornice nativa Windows</legend>
 <button id="frameOn">Con caption</button><button id="frameOff">Senza caption</button>
 <button id="frameHover">Caption solo al passaggio del mouse (sperimentale)</button>
+<button id="nativeCaption">Nascondi soltanto WS_CAPTION (Win32)</button>
+</fieldset>
+<fieldset><legend>Controller WebView2 (ricrea la finestra)</legend>
+<button id="hostStandard">Hosting standard</button><button id="hostComposition">CompositionController (sperimentale)</button>
 </fieldset>
 <fieldset><legend>Sfondo nativo Wails (ricrea la finestra)</legend>
 <button id="nativeTransparent">Trasparente</button>
@@ -26,19 +30,21 @@ small{color:#536477}
 <button id="recreate">Ricrea finestra con questi stati</button>
 </fieldset>
 <div id="log" aria-live="polite">Inizializzazione...</div>
-<small>Finestra sempre in primo piano. Per trascinare senza caption usa la maniglia visibile nell'angolo superiore sinistro; per ridimensionare prova bordi e angolo inferiore destro.</small>
+<small>Win32 nasconde solo la caption senza impostare Frameless nel runtime Wails. La composizione alternativa si confronta ricreando la finestra. Finestra sempre in primo piano. Per trascinare senza caption usa la maniglia visibile nell'angolo superiore sinistro; per ridimensionare prova bordi e angolo inferiore destro.</small>
 <script type="module">
 import {Call,Events} from "/wails/runtime.js";
 const invoke=(method,...args)=>Call.ByName("main.TestService."+method,...args);
-const ids=["frameOn","frameOff","frameHover","nativeTransparent","nativeSolid","nativeBlur","alpha0","alpha50","alpha100"];
+const ids=["frameOn","frameOff","frameHover","nativeCaption","hostStandard","hostComposition","nativeTransparent","nativeSolid","nativeBlur","alpha0","alpha50","alpha100"];
 let busy=false;
 function paint(s){
- const active={frameOn:s.frame&&!s.hoverFrame,frameOff:!s.frame&&!s.hoverFrame,frameHover:s.hoverFrame,
+ const active={frameOn:s.frame&&!s.hoverFrame&&!s.nativeCaptionHidden,frameOff:!s.frame&&!s.hoverFrame,frameHover:s.hoverFrame,nativeCaption:s.nativeCaptionHidden,
+ hostStandard:!s.compositionHosting,hostComposition:s.compositionHosting,
  nativeTransparent:s.backdrop==="transparent",nativeSolid:s.backdrop==="solid",nativeBlur:s.backdrop==="translucent",
  alpha0:s.opacity===0,alpha50:s.opacity===50,alpha100:s.opacity===100};
  for(const id of ids)document.getElementById(id).classList.toggle("active",!!active[id]);
  document.getElementById("log").textContent=
- "Caption: "+(s.hoverFrame?"solo hover":s.frame?"sì":"no")+
+ "Caption: "+(s.nativeCaptionHidden?"rimossa tramite Win32":s.hoverFrame?"solo hover":s.frame?"sì":"no")+
+ "\nHosting WebView2: "+(s.compositionHosting?"CompositionController":"standard")+
  "\nSfondo nativo: "+s.backdrop+
  "\nOpacità HTML: "+s.opacity+"%"+
  "\nFinestra corrente: "+s.windowId;
@@ -48,6 +54,9 @@ const actions={
  frameOn:()=>invoke("SetFrame",true),
  frameOff:()=>invoke("SetFrame",false),
  frameHover:()=>invoke("SetHoverFrame",true),
+ nativeCaption:()=>invoke("SetNativeCaptionHidden",true),
+ hostStandard:()=>invoke("SetCompositionHosting",false),
+ hostComposition:()=>invoke("SetCompositionHosting",true),
  nativeTransparent:()=>invoke("SetBackdrop","transparent"),
  nativeSolid:()=>invoke("SetBackdrop","solid"),
  nativeBlur:()=>invoke("SetBackdrop","translucent"),

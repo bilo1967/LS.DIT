@@ -19,6 +19,8 @@ var assets embed.FS
 type TestState struct {
  Frame bool `json:"frame"`
  HoverFrame bool `json:"hoverFrame"`
+ NativeCaptionHidden bool `json:"nativeCaptionHidden"`
+ CompositionHosting bool `json:"compositionHosting"`
  Backdrop string `json:"backdrop"`
  Opacity int `json:"opacity"`
  WindowID string `json:"windowId"`
@@ -72,12 +74,14 @@ func (s *TestService) makeProjectionLocked() {
   URL:"http://wails.localhost/projection.html",
   Width:width,Height:height,
   MinWidth:300,MinHeight:90,
-  Frameless:!s.state.Frame,
+  Frameless:!s.state.Frame && !s.state.NativeCaptionHidden,
   AlwaysOnTop:true,
   BackgroundType:bg,
   BackgroundColour:colour,
+  Windows:application.WindowsWindow{WebView2CompositionHosting:s.state.CompositionHosting},
  })
  window.SetPosition(x,y)
+ if s.state.NativeCaptionHidden {if err:=nativeSetCaption(window,false);err!=nil {log.Println("Win32 caption:",err)}}
  s.state.WindowID=name
  window.Show()
  s.emitLocked()
@@ -88,7 +92,12 @@ func (s *TestService) SetFrame(show bool) {
  s.mu.Lock();defer s.mu.Unlock()
  s.state.Frame=show
  s.state.HoverFrame=false
- if w:=s.projectionLocked();w!=nil{w.SetFrameless(!show)}
+ wasNative:=s.state.NativeCaptionHidden
+ s.state.NativeCaptionHidden=false
+ if w:=s.projectionLocked();w!=nil{
+  if wasNative {if err:=nativeSetCaption(w,true);err!=nil{log.Println("Win32 caption:",err)}}
+  w.SetFrameless(!show)
+ }
  s.emitLocked()
 }
 
@@ -97,7 +106,12 @@ func (s *TestService) SetFrame(show bool) {
 func (s *TestService) SetHoverFrame(enabled bool) {
  s.mu.Lock();defer s.mu.Unlock()
  s.state.HoverFrame=enabled
- if w:=s.projectionLocked();w!=nil{w.SetFrameless(enabled || !s.state.Frame)}
+ wasNative:=s.state.NativeCaptionHidden
+ s.state.NativeCaptionHidden=false
+ if w:=s.projectionLocked();w!=nil{
+  if wasNative {if err:=nativeSetCaption(w,true);err!=nil{log.Println("Win32 caption:",err)}}
+  w.SetFrameless(enabled || !s.state.Frame)
+ }
  s.emitLocked()
 }
 
@@ -105,6 +119,33 @@ func (s *TestService) HoverFrame(over bool) {
  s.mu.Lock();defer s.mu.Unlock()
  if !s.state.HoverFrame{return}
  if w:=s.projectionLocked();w!=nil{w.SetFrameless(!over)}
+}
+
+// SetNativeCaptionHidden tests changing only WS_CAPTION while keeping Wails
+// Frameless=false and the existing WebView2 composition controller.
+func (s *TestService) SetNativeCaptionHidden(hide bool) error {
+ s.mu.Lock();defer s.mu.Unlock()
+ w:=s.projectionLocked()
+ if w==nil{return fmt.Errorf("projection window unavailable")}
+ // Restore the standard Wails client layout first; no more hover toggling.
+ if !s.state.Frame || s.state.HoverFrame || s.state.NativeCaptionHidden {
+  if s.state.NativeCaptionHidden {if err:=nativeSetCaption(w,true);err!=nil{return err}}
+  w.SetFrameless(false)
+ }
+ if hide {if err:=nativeSetCaption(w,false);err!=nil{return err}}
+ s.state.Frame=true
+ s.state.HoverFrame=false
+ s.state.NativeCaptionHidden=hide
+ s.emitLocked()
+ return nil
+}
+
+// SetCompositionHosting rebuilds the WebView using alternative Win32
+// DirectComposition hosting. This may behave differently on the same PC.
+func (s *TestService) SetCompositionHosting(enabled bool) {
+ s.mu.Lock();defer s.mu.Unlock()
+ s.state.CompositionHosting=enabled
+ s.makeProjectionLocked()
 }
 
 // SetBackdrop recreates the native window to distinguish Windows composition

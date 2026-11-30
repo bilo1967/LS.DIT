@@ -29,7 +29,7 @@ const invoke=(method,...args)=>Call.ByName("main.TestService."+method,...args);
 let state;
 function paint(s){
  if(!s)return;state=s;
- document.body.classList.toggle("framed",s.frame&&!s.hoverFrame);
+ document.body.classList.toggle("framed",s.frame&&!s.hoverFrame&&!s.nativeCaptionHidden);
  document.body.style.setProperty("--alpha",String(s.opacity/100));
  document.getElementById("label").textContent=s.backdrop+" · "+s.opacity+"%";
 }

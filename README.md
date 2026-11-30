@@ -9,3 +9,10 @@ Test the sequence: fully transparent + native caption, remove caption, show capt
 Native transparency and HTML transparency are different settings; Wails v3 does not document a runtime SetBackgroundType method, so native mode changes are tested by recreating the projection window. Note exact Windows/WebView2 versions and whether the drag and resize hit tests still work after changing the native frame.
 
 No production LS.DIT files are modified by this branch.
+
+## New experiments (v2)
+
+- **Hide only WS_CAPTION (Win32):** removes just the native caption style on the existing HWND using `SetWindowLongPtrW` and `SetWindowPos(SWP_FRAMECHANGED)`, while leaving Wails `Frameless` set to false. This is deliberately unsupported by Wails and may affect client-area sizing or stop working after native frame transitions. It is distinct from `SetFrameless(true)`.
+- **WebView2 CompositionController:** recreates the projection using Wails `Windows.WebView2CompositionHosting` to test an alternative compositor. Compare frame-on, true frameless, and WS_CAPTION-only with transparent/translucent native backgrounds.
+
+Suggested tests: Start with standard hosting, transparent background, 0% HTML backdrop, native frame. Click **Hide only WS_CAPTION**. Observe if transparency remains and if drag/resize work. Restore with **Con caption**; test 50% opacity. Repeat with CompositionController. Recreate and test directly in each frame state. Track shifts in subtitle position and flickering.
