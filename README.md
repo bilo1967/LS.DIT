@@ -1,7 +1,9 @@
 # LS.DIT
 
-**Live Subtitles — DIT** is a portable desktop application for remote live subtitling and respeaking. 
-An interpreter/respeaker shares the window containing live captions with a remote room, while listening to the room's audio. The room projects the captions in a separate, freely positionable window. Both operators can exchange chat messages.
+**Live Subtitles — DIT** (LSDit) is a portable desktop application for remote live subtitling and respeaking.
+An interpreter/respeaker shares with a remote room, a subtitle window  with text transcribed using a traditional TTS application or a neural ASR. You may expect some hallucinations.
+
+The room projects the captions in a separate, freely positionable window. Both operators can exchange chat messages.
 
 **Current status:** Portable Windows app with Kroko Community 64-L/128-L and Kroko Pro 32-L plus external-window capture. Development is on `main`.
 
