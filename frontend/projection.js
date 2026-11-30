@@ -7,6 +7,11 @@ const placeholder = document.getElementById("placeholder");
 const textProjection = document.getElementById("textProjection");
 const finalTranscript = document.getElementById("finalTranscript");
 const interimTranscript = document.getElementById("interimTranscript");
+// A resize changes the available height: keep the latest subtitle lines visible.
+new ResizeObserver(() => {
+  if (document.documentElement.classList.contains("text-mode"))
+    textProjection.scrollTop = textProjection.scrollHeight;
+}).observe(textProjection);
 let displayMode = "external";
 let lastTextRevision = -1;
 let subtitleFontSize = 36;

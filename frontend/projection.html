@@ -11,6 +11,9 @@ html,body{margin:0;height:100%;background:#111820;color:#dce7ef;font:13px "Segoe
 #projection{position:absolute;display:none;object-fit:fill;max-width:none}
 #textProjection{--subtitle-size:36px;position:absolute;inset:0;overflow:auto;display:none;box-sizing:border-box;padding:16px 28px;color:#f8fafc;background:#0b0b0b;font:600 var(--subtitle-size)/1.32 "Segoe UI",Arial,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere}
 html.text-mode,html.text-mode body{background:transparent}
+/* Keep recent subtitle lines against the bottom edge at any viewport height. */
+#transcriptBottom{min-height:100%;display:flex;flex-direction:column;justify-content:flex-end}
+#transcriptText{flex:0 0 auto;min-width:0}
 html.text-mode #textProjection{background:rgba(11,11,11,var(--subtitle-bg-alpha,1));color:#fff}
 html.text-mode.theme-light #textProjection{background:rgba(255,255,255,var(--subtitle-bg-alpha,1));color:#111}
 /* A one-pixel contrasting halo makes captions readable over any image. */
@@ -47,7 +50,7 @@ html.frameless #stage.cropping #projectionDrag{display:none!important}
 <body>
 <div id="stage">
   <video id="projection" autoplay playsinline muted></video>
-  <div id="textProjection" role="log" aria-live="off"><span id="finalTranscript"></span><span id="interimTranscript" class="provisional"></span></div>
+  <div id="textProjection" role="log" aria-live="off"><div id="transcriptBottom"><div id="transcriptText"><span id="finalTranscript"></span><span id="interimTranscript" class="provisional"></span></div></div></div>
   <div id="placeholder">In attesa dei sottotitoli dell'interprete…</div>
   <div id="cropOverlay" hidden><div id="cropSelection" hidden></div></div>
   <div id="cropToolbar" role="toolbar" aria-label="Controlli della proiezione">

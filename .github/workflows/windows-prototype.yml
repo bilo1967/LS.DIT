@@ -5,7 +5,6 @@ on:
   push:
     branches:
       - prototype/media-validation
-      - experiment/web-speech-recognition
       - experiment/kroko-native
       - experiment/kroko-64l
       - main
