@@ -2,8 +2,8 @@
 import { Stream } from "/wails/runtime.js";
 import { createKrokoAssembler } from "./kroko-assembler.js";
 
-export function initKrokoSpeech({button,status={textContent:""},interim={textContent:""},log,getCommands=()=>[],onTranscript=()=>{},onInterim=()=>{}}) {
- let desired=false, finalText="",revision=0, socket=null, microphone=null, audio=null, worklet=null, mute=null, microphoneId="", publishing=true, sessionStart=0, loading=false, hasStarted=false;
+export function initKrokoSpeech({button,status={textContent:""},interim={textContent:""},log,getCommands=()=>[],onTranscript=()=>{},onInterim=()=>{},onListeningChange=()=>{}}) {
+ let desired=false, finalText="",revision=0, socket=null, microphone=null, audio=null, worklet=null, mute=null, microphoneId="", publishing=true, sessionStart=0, loading=false, hasStarted=false, listening=false;
  const assembler=createKrokoAssembler(getCommands);
  const show=()=>{
   button.textContent=loading ? "Caricamento Kroko..." :
@@ -22,6 +22,7 @@ export function initKrokoSpeech({button,status={textContent:""},interim={textCon
 
  function stop(){
   const wasActive=desired;
+  if(listening){listening=false;onListeningChange(false);}
   desired=false;loading=false;show();clearPartial();status.textContent="Riconoscimento interrotto";
   if(wasActive) log("Riconoscimento interrotto","","recognition-stopped");
   worklet?.disconnect();worklet=null;mute?.disconnect();mute=null;
@@ -92,6 +93,8 @@ export function initKrokoSpeech({button,status={textContent:""},interim={textCon
      };
      audio.createMediaStreamSource(microphone).connect(worklet);
      await audio.resume();
+     if(!desired) return;
+     listening=true;onListeningChange(true);
      log(hasStarted ? "Riconoscimento ripreso" : "Riconoscimento avviato","","recognition-running");
      hasStarted=true;
      log("Kroko: microfono attivo, riconoscimento in corso","","info");

@@ -15,14 +15,14 @@ const source = readFileSync(new URL("../frontend/kroko-speech.js",import.meta.ur
   .replace('"./kroko-assembler.js"',JSON.stringify(assembler));
 const {initKrokoSpeech} = await import(asModule(source));
 
-function makeRecognizer(commands=[]) {
+function makeRecognizer(commands=[],onListeningChange=()=>{}) {
  const messages=[];
  const lines=[];
  stream = {close(){},onmessage:null};
  globalThis.__mockKrokoStream = ()=>stream;
  const ui={button:{textContent:"",onclick:null},status:{textContent:""},interim:{textContent:""}};
  const speech=initKrokoSpeech({
-  ...ui, getCommands:()=>commands, log: (...args)=>lines.push(args),
+  ...ui, getCommands:()=>commands, onListeningChange, log: (...args)=>lines.push(args),
   onTranscript: packet=>messages.push(packet)
  });
  const receive=(type,text,extra={})=>stream.onmessage({
@@ -137,4 +137,46 @@ test("Kroko logs clear recognition transitions",async()=>{
  r.speech.stop();
  r.speech.stop();
  assert.deepEqual(r.lines.filter(([message,,level])=>level==="recognition-stopped"),[["Riconoscimento interrotto","","recognition-stopped"]]);
+});
+
+test("listening state reports actual microphone activation and interruption",async()=>{
+ const events=[];
+ const navigatorDescriptor=Object.getOwnPropertyDescriptor(globalThis,"navigator");
+ const oldAudioContext=globalThis.AudioContext;
+ const oldAudioWorkletNode=globalThis.AudioWorkletNode;
+ const node=()=>({connect(){return this},disconnect(){}});
+ globalThis.AudioContext=class {
+  audioWorklet={addModule:async()=>{}};
+  destination=node();
+  createGain(){return {...node(),gain:{value:1}}}
+  createMediaStreamSource(){return node()}
+  async resume(){}
+  async close(){}
+ };
+ globalThis.AudioWorkletNode=class {
+  port={onmessage:null};
+  connect(){return this}
+  disconnect(){}
+ };
+ Object.defineProperty(globalThis,"navigator",{
+  configurable:true,
+  value:{mediaDevices:{getUserMedia:async()=>({getTracks:()=>[{stop(){}}]})}}
+ });
+ try {
+  const r=makeRecognizer([],value=>events.push(value));
+  await r.speech.start();
+  assert.deepEqual(events,[]);
+  await r.receive("ready","");
+  assert.deepEqual(events,[true]);
+  r.speech.stop();
+  r.speech.stop();
+  assert.deepEqual(events,[true,false]);
+ } finally {
+  if(navigatorDescriptor) Object.defineProperty(globalThis,"navigator",navigatorDescriptor);
+  else delete globalThis.navigator;
+  if(oldAudioContext===undefined) delete globalThis.AudioContext;
+  else globalThis.AudioContext=oldAudioContext;
+  if(oldAudioWorkletNode===undefined) delete globalThis.AudioWorkletNode;
+  else globalThis.AudioWorkletNode=oldAudioWorkletNode;
+ }
 });

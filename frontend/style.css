@@ -165,3 +165,14 @@ label{font-size:12px;font-weight:600;color:#516479}h1{font-size:24px;margin:0 0 
 #speechTestToggle.recognition-stopped:hover:not(:disabled){background:#11532c}
 .log-entry.recognition-stopped .message{color:#a82c27;font-weight:700}
 .log-entry.recognition-running .message{color:#176b3a;font-weight:700}
+
+/* Connection stays steady; a gentle pulse marks active subtitle or video transmission. */
+.transmission-indicator{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;
+  width:32px;height:30px;border-radius:9px;background:#e5f6ed;color:#167548;flex:none}
+.transmission-indicator.video{background:#e8f1fc;color:#215c99}
+.transmission-icon{width:24px;height:24px;animation:transmission-pulse 1.8s ease-in-out infinite}
+.transmission-icon-video{display:none}
+.transmission-indicator.video .transmission-icon-text{display:none}
+.transmission-indicator.video .transmission-icon-video{display:block}
+@keyframes transmission-pulse{0%,100%{opacity:.65;transform:scale(.91)}50%{opacity:1;transform:scale(1.08)}}
+@media (prefers-reduced-motion:reduce){.transmission-icon{animation:none}}

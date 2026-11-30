@@ -19,6 +19,10 @@ let roomPeerId = null;
 let roomTranscriptRevision = -1;
 let roomTranscript = {final:"",revision:0};
 let subtitleTransmissionSuspended = false;
+let recognitionListening = false;
+let remoteRecognitionListening = false;
+let remoteSubtitlesSuspended = false;
+let transmissionIndicatorTimer = null;
 let interimLogEntry = null;
 let voiceCommands = {get: () => []};
 let switchingSharing = false;
@@ -49,10 +53,40 @@ function sendSubtitlePacket(payload) {
   data.send(payload);
   recordSubtitlePacket(payload.type, payload);
 }
+// The green connection dot stays steady. The right-hand glyph pulses only when
+// the actual text or video transmission is enabled and its channel is up.
+function transmissionMode() {
+  if (!data?.open) return null;
+  const mode = role === "interpreter" ? sessionMode : roomMode;
+  if (mode === "integrated") {
+    const running = role === "interpreter" ? recognitionListening : remoteRecognitionListening;
+    const suspended = role === "interpreter" ? subtitleTransmissionSuspended : remoteSubtitlesSuspended;
+    return running && !suspended ? "text" : null;
+  }
+  if (mode !== "external" || !media?.peerConnection || media.peerConnection.connectionState !== "connected")
+    return null;
+  const tracks = role === "interpreter"
+    ? localStream?.getVideoTracks()
+    : remoteStream?.getVideoTracks();
+  return tracks?.some(track => track.readyState === "live" && !track.muted && track.enabled) ? "video" : null;
+}
+function updateTransmissionIndicator() {
+  const indicator = $("transmissionIndicator");
+  const mode = transmissionMode();
+  indicator.classList.toggle("hidden", !mode);
+  indicator.classList.toggle("video", mode === "video");
+  indicator.setAttribute("aria-label", mode === "text" ? "Trasmissione sottotitoli attiva" : "Trasmissione video attiva");
+  indicator.title = mode === "text" ? "Trasmissione sottotitoli attiva" : "Trasmissione video attiva";
+}
+function sendSubtitleState() {
+  if (role !== "interpreter" || sessionMode !== "integrated" || !data?.open) return;
+  data.send({type:"subtitle-state",recognition:recognitionListening,suspended:subtitleTransmissionSuspended});
+}
 function updateSubtitleTransmissionButton() {
   const button = $("suspendSubtitles");
   button.textContent = subtitleTransmissionSuspended ? "Riprendi invio" : "Sospendi invio";
   button.setAttribute("aria-pressed", String(subtitleTransmissionSuspended));
+  updateTransmissionIndicator();
 }
 
 // Keep the full log in the DOM; display only user-facing events.
@@ -104,6 +138,7 @@ function setStatus(label, kind = "") {
   $("connLabel").textContent = label;
   $("statusText").textContent = label;
   $("connDot").className = "dot " + kind;
+  updateTransmissionIndicator();
 }
 function connectionActive(yes) {
   $("changeSharing").classList.toggle("hidden", !(yes && role === "interpreter" && sessionMode === "external"));
@@ -185,10 +220,16 @@ function attachData(connection) {
     if (data !== connection) return;
     if (role === "interpreter" && sessionMode) {
       connection.send({type:"session-mode",mode:sessionMode});
-      if (sessionMode === "integrated") sendSubtitlePacket({type:"transcript",...speechTest.snapshot()});
+      if (sessionMode === "integrated") {
+        sendSubtitleState();
+        sendSubtitlePacket({type:"transcript",...speechTest.snapshot()});
+      }
     }
     connectionActive(true);
     setStatus("Collegato alla controparte", "connected");
+    clearInterval(transmissionIndicatorTimer);
+    transmissionIndicatorTimer=setInterval(updateTransmissionIndicator,1000);
+    updateTransmissionIndicator();
     log("Canale chat e segnalazione attivo.");
   });
   data.on("data", payload => {
@@ -202,6 +243,7 @@ function attachData(connection) {
     if (role === "room" && payload.type === "session-mode" && !roomMode) {
       if (payload.mode !== "external" && payload.mode !== "integrated") return;
       roomMode = payload.mode;
+      updateTransmissionIndicator();
       log(roomMode === "integrated" ? "Modalità riconoscimento integrato: ricezione testo." : "Modalità riconoscimento esterno: ricezione video.");
       startRoomMedia().catch(e => {
         disconnect(false);
@@ -212,6 +254,12 @@ function attachData(connection) {
         startProjection().then(() => projectionEmit("text-mode", {mode:"integrated"}))
           .catch(e => failure("Non riesco ad aprire la proiezione testuale.",e));
       }
+    }
+    if (role === "room" && roomMode === "integrated" && payload.type === "subtitle-state" &&
+        typeof payload.recognition === "boolean" && typeof payload.suspended === "boolean") {
+      remoteRecognitionListening = payload.recognition;
+      remoteSubtitlesSuspended = payload.suspended;
+      updateTransmissionIndicator();
     }
     if (role === "room" && roomMode === "integrated" && payload.type === "subtitle-clear" &&
         Number.isSafeInteger(payload.revision) && payload.revision >= roomTranscriptRevision) {
@@ -302,6 +350,11 @@ window.addEventListener("sadit:main-closing", notifySessionEnd);
 function disconnect(writeLog = true) {
   if (writeLog) notifySessionEnd();
   speechTest.stop();
+  recognitionListening = false;
+  remoteRecognitionListening = false;
+  remoteSubtitlesSuspended = false;
+  clearInterval(transmissionIndicatorTimer);
+  transmissionIndicatorTimer = null;
   subtitleTransmissionSuspended = false;
   speechTest.setPublishing(true);
   updateSubtitleTransmissionButton();
@@ -798,6 +851,11 @@ const speechTest = initKrokoSpeech({
   button: $("speechTestToggle"),
   log,
   getCommands: () => voiceCommands.get(),
+  onListeningChange: running => {
+    recognitionListening = running;
+    sendSubtitleState();
+    updateTransmissionIndicator();
+  },
   onTranscript: payload => {
     if (!subtitleTransmissionSuspended) sendSubtitlePacket(payload);
   },
@@ -829,6 +887,7 @@ function stopSharing() {
   switchingSharing = false;
   log("Condivisione interrotta. Puoi selezionare un'altra finestra.");
   setStatus("Condivisione sospesa", "waiting");
+  updateTransmissionIndicator();
 }
 
 // Switch the shared window in the existing PeerJS call without renegotiation.
@@ -850,6 +909,7 @@ async function changeSharing() {
     localStream = next;
     track.addEventListener("ended", () => { if (!switchingSharing) stopSharing(); });
     setStatus("Nuova condivisione attiva", "connected");
+    updateTransmissionIndicator();
     log("Finestra condivisa modificata.");
   } catch(e) {
     next?.getTracks().forEach(track=>track.stop());
@@ -876,6 +936,7 @@ $("suspendSubtitles").onclick = () => {
   subtitleTransmissionSuspended = !subtitleTransmissionSuspended;
   speechTest.setPublishing(!subtitleTransmissionSuspended);
   updateSubtitleTransmissionButton();
+  sendSubtitleState();
   log(subtitleTransmissionSuspended
     ? "Invio sottotitoli sospeso; riconoscimento ancora attivo."
     : "Invio sottotitoli ripreso.");
