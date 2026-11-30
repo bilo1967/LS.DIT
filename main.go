@@ -42,7 +42,7 @@ func (s *TestService) emitLocked() {
  s.app.Event.Emit("test:state", s.state)
 }
 
-func (s *TestService) projectionLocked() *application.WebviewWindow {
+func (s *TestService) projectionLocked() application.Window {
  if s.state.WindowID=="" {return nil}
  w,ok:=s.app.Window.GetByName(s.state.WindowID)
  if !ok{return nil}
