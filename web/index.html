@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test trasparenza LS.DIT</title>
+<style>
+body{font:14px/1.45 "Segoe UI",sans-serif;background:#f3f5f7;color:#17283c;margin:18px}
+h1{font-size:19px;margin:0 0 8px}p{margin:5px 0 16px;color:#536477}
+fieldset{border:1px solid #bccbda;border-radius:6px;margin:10px 0;padding:12px}
+legend{font-weight:600}button{cursor:pointer;padding:7px 12px;margin:3px;border-radius:5px;border:1px solid #a3b4c8;background:#fff}
+button.active{background:#1d5d90;border-color:#1d5d90;color:#fff}
+#log{background:#fff;border:1px solid #ccd7e0;border-radius:5px;padding:9px;min-height:40px;font:12px/1.5 Consolas,monospace;white-space:pre-wrap}
+small{color:#536477}
+</style></head><body>
+<h1>LS.DIT — Esperimento trasparenza</h1>
+<p>La seconda finestra contiene soltanto sottotitoli fissi. Spostala, ridimensionala e cambia gli stati più volte.</p>
+<fieldset><legend>Cornice nativa Windows</legend>
+<button id="frameOn">Con caption</button><button id="frameOff">Senza caption</button>
+<button id="frameHover">Caption solo al passaggio del mouse (sperimentale)</button>
+</fieldset>
+<fieldset><legend>Sfondo nativo Wails (ricrea la finestra)</legend>
+<button id="nativeTransparent">Trasparente</button>
+<button id="nativeSolid">Opaco</button>
+<button id="nativeBlur">Translucent / blur</button>
+</fieldset>
+<fieldset><legend>Sfondo HTML (stessa finestra)</legend>
+<button id="alpha0">0% — invisibile</button><button id="alpha50">50% — semitrasparente</button><button id="alpha100">100% — opaco</button>
+<button id="recreate">Ricrea finestra con questi stati</button>
+</fieldset>
+<div id="log" aria-live="polite">Inizializzazione...</div>
+<small>Finestra sempre in primo piano. Per trascinare senza caption usa la maniglia visibile nell'angolo superiore sinistro; per ridimensionare prova bordi e angolo inferiore destro.</small>
+<script type="module">
+import {Call,Events} from "/wails/runtime.js";
+const invoke=(method,...args)=>Call.ByName("main.TestService."+method,...args);
+const ids=["frameOn","frameOff","frameHover","nativeTransparent","nativeSolid","nativeBlur","alpha0","alpha50","alpha100"];
+let busy=false;
+function paint(s){
+ const active={frameOn:s.frame&&!s.hoverFrame,frameOff:!s.frame&&!s.hoverFrame,frameHover:s.hoverFrame,
+ nativeTransparent:s.backdrop==="transparent",nativeSolid:s.backdrop==="solid",nativeBlur:s.backdrop==="translucent",
+ alpha0:s.opacity===0,alpha50:s.opacity===50,alpha100:s.opacity===100};
+ for(const id of ids)document.getElementById(id).classList.toggle("active",!!active[id]);
+ document.getElementById("log").textContent=
+ "Caption: "+(s.hoverFrame?"solo hover":s.frame?"sì":"no")+
+ "\nSfondo nativo: "+s.backdrop+
+ "\nOpacità HTML: "+s.opacity+"%"+
+ "\nFinestra corrente: "+s.windowId;
+}
+Events.On("test:state",event=>paint(event.data));
+const actions={
+ frameOn:()=>invoke("SetFrame",true),
+ frameOff:()=>invoke("SetFrame",false),
+ frameHover:()=>invoke("SetHoverFrame",true),
+ nativeTransparent:()=>invoke("SetBackdrop","transparent"),
+ nativeSolid:()=>invoke("SetBackdrop","solid"),
+ nativeBlur:()=>invoke("SetBackdrop","translucent"),
+ alpha0:()=>invoke("SetOpacity",0),alpha50:()=>invoke("SetOpacity",50),
+ alpha100:()=>invoke("SetOpacity",100),
+ recreate:()=>invoke("Recreate")
+};
+for(const [id,action] of Object.entries(actions))document.getElementById(id).onclick=async()=>{
+ if(busy)return;busy=true;
+ try{await action();paint(await invoke("GetState"))}
+ catch(e){document.getElementById("log").textContent="ERRORE: "+(e?.message||e)}
+ finally{busy=false}
+};
+paint(await invoke("GetState"));
+</script></body></html>
