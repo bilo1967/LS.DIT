@@ -1,4 +1,4 @@
-// SA.DIT - one desktop app, two roles, compact interface, PeerJS and local projection.
+// LS.DIT - one desktop app, two roles, compact interface, PeerJS and local projection.
 import { Call, Events } from "/wails/runtime.js";
 import { initSettings } from "./settings.js";
 import { initProjectionWindow } from "./projection-window.js";
@@ -920,7 +920,7 @@ async function changeSharing() {
 }
 
 function confirmDisconnect() {
-  if (window.confirm("Disconnettere SA.DIT e interrompere i flussi audio e video?")) disconnect();
+  if (window.confirm("Disconnettere LS.DIT e interrompere i flussi audio e video?")) disconnect();
 }
 $("startInterpreter").onclick = () => busy && peer ? confirmDisconnect() : startInterpreter();
 $("startIntegrated").onclick = () => busy && peer ? confirmDisconnect() : startIntegrated();

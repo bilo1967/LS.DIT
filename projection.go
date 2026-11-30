@@ -36,7 +36,7 @@ func (s *ProjectionService) openLocked() {
 	s.cropped = false
 	screen := s.app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name: "projection",
-		Title: fmt.Sprintf("SA.DIT - Proiezione (build %s)", buildNumber),
+		Title: fmt.Sprintf("LS.DIT - Proiezione (build %s)", buildNumber),
 		URL: "http://wails.localhost/projection.html",
 		Width: 960,
 		Height: 240,

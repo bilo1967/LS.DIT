@@ -65,13 +65,13 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          go build -tags production -trimpath -ldflags="-s -w -H=windowsgui -X main.buildNumber=${{ github.run_number }}" -o dist/SA.DIT.exe .
+          go build -tags production -trimpath -ldflags="-s -w -H=windowsgui -X main.buildNumber=${{ github.run_number }}" -o dist/LS.DIT.exe .
       - name: Download reusable Kroko Pro Windows runtime
-        if: github.ref_name == 'experiment/kroko-64l'
+        if: github.ref_name == 'main' || github.ref_name == 'experiment/kroko-64l'
         shell: pwsh
         run: |
           # Require the loopback-only runtime, never the old LAN-facing executable.
-          $base = 'https://github.com/bilo1967/SA.DIT/releases/download/kroko-pro-runtime-1.12.9-windows-x64-loopback'
+          $base = 'https://github.com/bilo1967/LS.DIT/releases/download/kroko-pro-runtime-1.12.9-windows-x64-loopback'
           $archive = 'Kroko-Pro-Windows-runtime-1.12.9-loopback.tar.gz'
           # The matching runtime is built by a separate workflow and may still
           # be publishing when this application build reaches the packaging step.
@@ -108,7 +108,7 @@ jobs:
       - name: Upload portable executable
         uses: actions/upload-artifact@v4
         with:
-          name: SA.DIT-Kroko-Windows-amd64-prototype
+          name: LS.DIT-Kroko-Windows-amd64-prototype
           path: dist/
           if-no-files-found: error
           retention-days: 14

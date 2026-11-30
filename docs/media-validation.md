@@ -1,4 +1,4 @@
-# SA.DIT — First media validation
+# LS.DIT — First media validation
 
 Target: Windows 11. One desktop executable, with **Project** (interpreter) and **Receive** (remote room PC) modes.
 

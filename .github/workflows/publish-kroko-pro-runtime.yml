@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - main
       - experiment/kroko-64l
     paths:
       - ".github/workflows/publish-kroko-pro-runtime.yml"

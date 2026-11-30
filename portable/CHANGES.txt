@@ -1,4 +1,4 @@
-SA.DIT - CHANGES
+LS.DIT - CHANGES
 =================
 
 Versione 2.0 - Kroko native ASR

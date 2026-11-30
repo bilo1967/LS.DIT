@@ -26,7 +26,7 @@ func main() {
 	}
 
 	app := application.New(application.Options{
-		Name: "SA.DIT",
+		Name: "LS.DIT",
 		Services: []application.Service{
 			application.NewService(&ConfigService{}),
             application.NewService(&VoiceCommandsService{}),
@@ -44,7 +44,7 @@ func main() {
 
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name: "main",
-		Title: fmt.Sprintf("SA.DIT 2.0.%s", buildNumber),
+		Title: fmt.Sprintf("LS.DIT 2.0.%s", buildNumber),
 		Width: 1060,
 		Height: 640,
 		MinWidth: 880,

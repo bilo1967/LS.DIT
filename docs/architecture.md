@@ -1,4 +1,4 @@
-# SA.DIT — architettura e decisioni (branch sperimentale)
+# LS.DIT — architettura e decisioni (branch sperimentale)
 
 ## Stato e branch
 - **Base stabile**: `prototype/media-validation` (origine del branch sperimentale).

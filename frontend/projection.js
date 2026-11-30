@@ -1,4 +1,4 @@
-// SA.DIT projection: independent window, Wails events for local WebRTC signaling.
+// LS.DIT projection: independent window, Wails events for local WebRTC signaling.
 import { Call, Events } from "/wails/runtime.js";
 import { initProjectionCrop } from "./projection-crop.js";
 

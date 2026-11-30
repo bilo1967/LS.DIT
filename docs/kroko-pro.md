@@ -1,6 +1,6 @@
 # Kroko Pro: valutazione tecnica
 
-Stato: supporto Pro NON ancora abilitato. Il motore Community utilizza sherpa-onnx-go con componenti ONNX estratti dal contenitore .data; un modello Pro non e' intercambiabile con questi componenti.
+Stato: Kroko Pro 32-L integrato con runtime locale WebSocket su 127.0.0.1 e download modello on demand.
 
 ## Runtime
 
@@ -17,11 +17,11 @@ Il repository Kroko kroko-ai/kroko-onnx documenta un build Windows con licenza a
 
 ## Build sperimentale Windows Pro
 
-Il workflow .github/workflows/kroko-pro-runtime.yml compila il runtime Windows dal commit upstream f572b3b9494bef692142e05f3e1f0120845109b5 con l'opzione Pro, senza segreti. Pubblica solo gli artefatti nativi in una build separata. Non e' ancora integrato nel bundle di SA.DIT.
+Il workflow .github/workflows/kroko-pro-runtime.yml compila il runtime Windows dal commit upstream f572b3b9494bef692142e05f3e1f0120845109b5 con l'opzione Pro, senza segreti. Pubblica solo gli artefatti nativi in una build separata. Il workflow principale include il runtime nel pacchetto portable.
 
-## Scopo del branch attuale
+## Stato attuale
 
-Selezionabili soltanto i modelli Community 64-L e 128-L. Nessun modello Pro o chiave viene incluso nel repository pubblico. Evitiamo una voce Pro nell'interfaccia fino a quando il runtime non sara' funzionante.
+Il ramo `main` offre Community 64-L (default), Community 128-L e Pro 32-L. La chiave non e' inclusa nel repository o negli artefatti. Le soglie di fine segmento sono lette da `config/kroko.json` prima dell'avvio.
 
 Riferimenti:
 https://github.com/kroko-ai/kroko-onnx

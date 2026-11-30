@@ -1,12 +1,13 @@
-# SA.DIT
+# LS.DIT
 
-**Sottotitolazione Attiva — DIT** is a portable desktop application for remote live subtitling and respeaking. Its name also recalls the Romagnol expression *sa dit'?* (“what are you saying?”).
-
+**Sottotitolazione Attiva — DIT** is a portable desktop application for remote live subtitling and respeaking. 
 An interpreter/respeaker shares the window containing live captions with a remote room, while listening to the room's audio. The room projects the captions in a separate, freely positionable window. Both operators can exchange chat messages.
 
-**Current status:** functional Windows prototype, not yet a production-ready authenticated conferencing service. Development is on [`prototype/media-validation`](https://github.com/bilo1967/SA.DIT/tree/prototype/media-validation); the default `main` branch does not yet contain this implementation.
+**Current status:** Portable Windows app with Kroko Community 64-L/128-L and Kroko Pro 32-L plus external-window capture. Development is on `main`.
 
 ## How it works
+
+Integrated mode supports Kroko Community 64-L (default), Community 128-L, and Pro 32-L (licensed), with models downloaded on demand. Kroko Pro runs through a local loopback WebSocket server.
 
 At startup, choose one of two roles:
 
@@ -19,7 +20,7 @@ The desktop UI has a fixed-height, landscape layout: 60% for connection controls
 
 ### Connecting
 
-1. Launch `SA.DIT.exe` on both Windows PCs and choose the respective roles.
+1. Launch `LS.DIT.exe` on both Windows PCs and choose the respective roles.
 2. On **Interprete**, select **Condividi finestra e ottieni PIN**, then choose the application window to share.
 3. Communicate the displayed PIN to the operator in **Sala**.
 4. On **Sala**, select the appropriate audio input, enter the PIN and click **Connettiti**.
@@ -42,8 +43,8 @@ The remote video is transferred to the room's separate display via a second, loc
 
 **Setup** opens a fixed-height dialog with audio device selection, PeerJS signaling options and an independently scrollable list of STUN/TURN servers. Save and Cancel remain accessible at the bottom.
 
-SA.DIT uses one portable configuration directory alongside the executable:
-`SA.DIT/config/`. It does **not** read or write `%APPDATA%\\SA.DIT` or JSON files
+LS.DIT uses one portable configuration directory alongside the executable:
+`LS.DIT/config/`. It does **not** read or write `%APPDATA%\\LS.DIT` or JSON files
 directly beside the EXE. Missing files are generated automatically at startup.
 Existing files are not overwritten.
 
@@ -58,16 +59,16 @@ The initial contents of `config/kroko.json` are:
 
 ```json
 {
-  "rule1MinTrailingSilence": 1.5,
-  "rule2MinTrailingSilence": 0.65,
-  "rule3MinUtteranceLength": 20
+  "rule1MinTrailingSilence": 0.25,
+  "rule2MinTrailingSilence": 0.125,
+  "rule3MinUtteranceLength": 10
 }
 ```
 
 Edit the file while recognition is stopped; the values are reloaded on the
 next start of the Kroko recognizer. Invalid values produce an explicit error.
 For earlier builds, copy relevant settings **manually** from
-`%APPDATA%\\SA.DIT\\` (or from files beside the old executable) into the
+`%APPDATA%\\LS.DIT\\` (or from files beside the old executable) into the
 new `config/` directory. There is no implicit migration or AppData fallback.
 Keep the extracted application in a writable directory; first run requires
 permission to create `config/`.
@@ -78,14 +79,14 @@ Default signaling uses `0.peerjs.com:443` over TLS, two Google STUN servers and 
 
 ## Windows build and tests
 
-The [Windows prototype workflow](.github/workflows/windows-prototype.yml) builds a portable `SA.DIT.exe`, embeds the GitHub Actions run number in the window captions, runs Go tests and executes **nine JavaScript tests** covering projection cropping, window visibility and preferences. Download the executable from the latest successful workflow run's `SA.DIT-Windows-amd64-prototype` artifact.
+The [Windows prototype workflow](.github/workflows/windows-prototype.yml) builds a portable `LS.DIT.exe`, embeds the GitHub Actions run number in the window captions, runs Go tests and JavaScript tests covering projection, recognition and subtitle handling. Download the executable from the latest successful workflow run's `LS.DIT-Kroko-Windows-amd64-prototype` artifact.
 
 Requirements for building from source: **Go 1.26**, **Wails v3.1.0**, Node.js (for the JavaScript tests) and the Windows toolchain/WebView2 runtime. The application uses WebView2 on Windows.
 
 A simplified local Go build, after preparing the Wails bindings, is:
 
 ```powershell
-go build -tags production -o SA.DIT.exe .
+go build -tags production -o LS.DIT.exe .
 ```
 
 Windows icon resources are generated with `go-winres make --arch amd64` from `winres/winres.json` and `winres/icon.png` before compiling. Run `go install github.com/tc-hib/go-winres@v0.3.3` once when building locally; the GitHub Actions workflow installs it automatically.
@@ -111,4 +112,4 @@ Other planned or exploratory work:
 - **Application icon:** the provided projector-and-speech-bubble SVG appears in the shared title bar. A matching Windows EXE icon is embedded by `go-winres` during the Windows build.
 - Bundle PeerJS locally and harden session authentication/acceptance before wider deployment.
 
-The project is still evolving on the prototype branch; check the latest successful Windows build before deploying to a classroom or conference.
+The project evolves on `main`; check the latest successful Windows build before deploying to a classroom or conference.

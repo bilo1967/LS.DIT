@@ -1,13 +1,13 @@
-# Test della versione con PIN — SA.DIT
+# Test della versione con PIN — LS.DIT
 
 ## Build
 
-Apri **Actions → Windows prototype** e scarica `SA.DIT-Windows-amd64-prototype` dall'ultima esecuzione **riuscita**. Estrai e avvia `SA.DIT.exe` su Windows 11.
+Apri **Actions → Windows prototype** e scarica `LS.DIT-Windows-amd64-prototype` dall'ultima esecuzione **riuscita**. Estrai e avvia `LS.DIT.exe` su Windows 11.
 
 ## Due istanze sullo stesso PC
 
 1. Avvia due copie dell'eseguibile. Scegli **Interprete** nella prima e **Sala** nella seconda.
-2. In **Interprete** premi **Condividi finestra e ottieni PIN** e seleziona una finestra diversa da SA.DIT.
+2. In **Interprete** premi **Condividi finestra e ottieni PIN** e seleziona una finestra diversa da LS.DIT.
 3. In **Sala** scegli il microfono e inserisci il PIN. Premi **Connettiti**.
 4. Verifica che la chat funzioni in entrambe le direzioni.
 5. Verifica che la finestra di proiezione si apra **separatamente**, mostri il contenuto condiviso e sia ridimensionabile.

@@ -1,15 +1,15 @@
-SA.DIT - Sottotitolazione attiva
+LS.DIT - Sottotitolazione attiva
 =================================
 
-SA.DIT consente di trasmettere sottotitoli e comunicare fra due computer
+LS.DIT consente di trasmettere sottotitoli e comunicare fra due computer
 attraverso la rete. I due ruoli sono "Interprete" e "Sala".
 
 AVVIO RAPIDO
 ------------
 
 1. Estrarre tutti i file dell'archivio in una cartella scrivibile.
-   Non separare SA.DIT.exe dalle DLL; i modelli si scaricano al primo utilizzo.
-2. Avviare SA.DIT.exe su entrambi i computer.
+   Non separare LS.DIT.exe dalle DLL; i modelli si scaricano al primo utilizzo.
+2. Avviare LS.DIT.exe su entrambi i computer.
 3. Selezionare il ruolo Interprete oppure Sala.
 4. Sul computer Interprete scegliere una delle due modalita':
    - Riconoscimento vocale integrato: genera sottotitoli dal microfono
@@ -55,7 +55,7 @@ CONFIGURAZIONE PORTABLE
 -----------------------
 
 Tutti i file di configurazione si trovano nella sottocartella "config",
-accanto a SA.DIT.exe. Se mancano, vengono creati automaticamente al
+accanto a LS.DIT.exe. Se mancano, vengono creati automaticamente al
 primo avvio. I file esistenti non vengono sovrascritti.
 
 config\signaling.json
@@ -130,7 +130,7 @@ config\kroko.json
     2. Modificare config\kroko.json con un editor di testo.
     3. Salvare un JSON valido, mantenendo i numeri senza virgolette.
     4. Riavviare il riconoscimento: le nuove soglie saranno lette
-       all'inizio della sessione, senza riavviare SA.DIT.
+       all'inizio della sessione, senza riavviare LS.DIT.
 
   I valori devono essere maggiori di zero e non superiori a 120.
   Se il file non e' valido, Kroko segnala un errore.
@@ -180,7 +180,7 @@ NOTE D'USO
 
 - Il software necessita del runtime Microsoft WebView2 su Windows.
 - Per il riconoscimento integrato, autorizzare l'uso del microfono.
-- Non eseguire SA.DIT.exe direttamente dall'archivio compresso.
+- Non eseguire LS.DIT.exe direttamente dall'archivio compresso.
 - Per trasportare le proprie impostazioni su un altro PC, copiare
   l'intera cartella, inclusa "config".
 - Il PIN serve per abbinare i due computer: non e' una password

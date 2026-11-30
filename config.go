@@ -113,7 +113,7 @@ func saveJSON(file string, value any) error {
 	if err != nil { return err }
 	data = append(data, '\n')
 	// Atomic rename keeps an interrupted save from truncating the active config.
-	tmp, err := os.CreateTemp(dir, ".sadit-*.tmp")
+	tmp, err := os.CreateTemp(dir, ".lsdit-*.tmp")
 	if err != nil { return err }
 	tmpPath := tmp.Name()
 	defer os.Remove(tmpPath)
