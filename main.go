@@ -21,6 +21,8 @@ type TestState struct {
  HoverFrame bool `json:"hoverFrame"`
  NativeCaptionHidden bool `json:"nativeCaptionHidden"`
  CompositionHosting bool `json:"compositionHosting"`
+ SquareCorners bool `json:"squareCorners"`
+ HideDWMBorder bool `json:"hideDWMBorder"`
  Backdrop string `json:"backdrop"`
  Opacity int `json:"opacity"`
  WindowID string `json:"windowId"`
@@ -82,6 +84,7 @@ func (s *TestService) makeProjectionLocked() {
  })
  window.SetPosition(x,y)
  if s.state.NativeCaptionHidden {if err:=nativeSetCaption(window,false);err!=nil {log.Println("Win32 caption:",err)}}
+ if err:=nativeSetDecorations(window,s.state.SquareCorners,s.state.HideDWMBorder);err!=nil {log.Println("DWM decorations:",err)}
  s.state.WindowID=name
  window.Show()
  s.emitLocked()
@@ -136,6 +139,17 @@ func (s *TestService) SetNativeCaptionHidden(hide bool) error {
  s.state.Frame=true
  s.state.HoverFrame=false
  s.state.NativeCaptionHidden=hide
+ s.emitLocked()
+ return nil
+}
+
+// SetDecorations controls DWM-drawn rounded corners and border independently
+// of WS_CAPTION, without recreating the WebView2 window.
+func (s *TestService) SetDecorations(squareCorners,hideBorder bool) error {
+ s.mu.Lock();defer s.mu.Unlock()
+ if err:=nativeSetDecorations(s.projectionLocked(),squareCorners,hideBorder);err!=nil{return err}
+ s.state.SquareCorners= squareCorners
+ s.state.HideDWMBorder=hideBorder
  s.emitLocked()
  return nil
 }

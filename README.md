@@ -16,3 +16,7 @@ No production LS.DIT files are modified by this branch.
 - **WebView2 CompositionController:** recreates the projection using Wails `Windows.WebView2CompositionHosting` to test an alternative compositor. Compare frame-on, true frameless, and WS_CAPTION-only with transparent/translucent native backgrounds.
 
 Suggested tests: Start with standard hosting, transparent background, 0% HTML backdrop, native frame. Click **Hide only WS_CAPTION**. Observe if transparency remains and if drag/resize work. Restore with **Con caption**; test 50% opacity. Repeat with CompositionController. Recreate and test directly in each frame state. Track shifts in subtitle position and flickering.
+
+## DWM edge tests (v3)
+
+Windows 11 may retain a thin non-client resize strip or DWM-drawn border after removing WS_CAPTION. Compare the two independent controls **Disable rounded corners** (DWMWA_WINDOW_CORNER_PREFERENCE=33, DWMWCP_DONOTROUND=1) and **Hide DWM border** (DWMWA_BORDER_COLOR=34, DWMWA_COLOR_NONE). Each acts on the existing HWND, without changing the Wails Frameless option or recreating it. DWM APIs require Windows 11 build 22000 or later. Neither control removes the WS_THICKFRAME resize area; if the strip remains, it is likely non-client layout rather than painted DWM decoration.

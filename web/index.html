@@ -17,6 +17,12 @@ small{color:#536477}
 <button id="frameHover">Caption solo al passaggio del mouse (sperimentale)</button>
 <button id="nativeCaption">Nascondi soltanto WS_CAPTION (Win32)</button>
 </fieldset>
+<fieldset><legend>Decorazioni DWM (senza ricreazione)</legend>
+<button id="cornersDefault">Angoli Windows normali</button>
+<button id="cornersSquare">Disabilita angoli stondati</button>
+<button id="borderNormal">Bordo Windows normale</button>
+<button id="borderHidden">Nascondi bordo DWM</button>
+</fieldset>
 <fieldset><legend>Controller WebView2 (ricrea la finestra)</legend>
 <button id="hostStandard">Hosting standard</button><button id="hostComposition">CompositionController (sperimentale)</button>
 </fieldset>
@@ -34,16 +40,22 @@ small{color:#536477}
 <script type="module">
 import {Call,Events} from "/wails/runtime.js";
 const invoke=(method,...args)=>Call.ByName("main.TestService."+method,...args);
-const ids=["frameOn","frameOff","frameHover","nativeCaption","hostStandard","hostComposition","nativeTransparent","nativeSolid","nativeBlur","alpha0","alpha50","alpha100"];
+const ids=["frameOn","frameOff","frameHover","nativeCaption","cornersDefault","cornersSquare","borderNormal","borderHidden","hostStandard","hostComposition","nativeTransparent","nativeSolid","nativeBlur","alpha0","alpha50","alpha100"];
 let busy=false;
+let state={squareCorners:false,hideDWMBorder:false};
 function paint(s){
+ state=s;
  const active={frameOn:s.frame&&!s.hoverFrame&&!s.nativeCaptionHidden,frameOff:!s.frame&&!s.hoverFrame,frameHover:s.hoverFrame,nativeCaption:s.nativeCaptionHidden,
+ cornersDefault:!s.squareCorners,cornersSquare:s.squareCorners,
+ borderNormal:!s.hideDWMBorder,borderHidden:s.hideDWMBorder,
  hostStandard:!s.compositionHosting,hostComposition:s.compositionHosting,
  nativeTransparent:s.backdrop==="transparent",nativeSolid:s.backdrop==="solid",nativeBlur:s.backdrop==="translucent",
  alpha0:s.opacity===0,alpha50:s.opacity===50,alpha100:s.opacity===100};
  for(const id of ids)document.getElementById(id).classList.toggle("active",!!active[id]);
  document.getElementById("log").textContent=
  "Caption: "+(s.nativeCaptionHidden?"rimossa tramite Win32":s.hoverFrame?"solo hover":s.frame?"sì":"no")+
+ "\nAngoli DWM: "+(s.squareCorners?"rettangolari":"normali")+
+ "\nBordo DWM: "+(s.hideDWMBorder?"nascosto":"normale")+
  "\nHosting WebView2: "+(s.compositionHosting?"CompositionController":"standard")+
  "\nSfondo nativo: "+s.backdrop+
  "\nOpacità HTML: "+s.opacity+"%"+
@@ -55,6 +67,10 @@ const actions={
  frameOff:()=>invoke("SetFrame",false),
  frameHover:()=>invoke("SetHoverFrame",true),
  nativeCaption:()=>invoke("SetNativeCaptionHidden",true),
+ cornersDefault:()=>invoke("SetDecorations",false,state.hideDWMBorder),
+ cornersSquare:()=>invoke("SetDecorations",true,state.hideDWMBorder),
+ borderNormal:()=>invoke("SetDecorations",state.squareCorners,false),
+ borderHidden:()=>invoke("SetDecorations",state.squareCorners,true),
  hostStandard:()=>invoke("SetCompositionHosting",false),
  hostComposition:()=>invoke("SetCompositionHosting",true),
  nativeTransparent:()=>invoke("SetBackdrop","transparent"),
