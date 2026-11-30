@@ -23,6 +23,7 @@ type TestState struct {
  CompositionHosting bool `json:"compositionHosting"`
  SquareCorners bool `json:"squareCorners"`
  HideDWMBorder bool `json:"hideDWMBorder"`
+ KeepResizeFrame bool `json:"keepResizeFrame"`
  Backdrop string `json:"backdrop"`
  Opacity int `json:"opacity"`
  WindowID string `json:"windowId"`
@@ -85,6 +86,7 @@ func (s *TestService) makeProjectionLocked() {
  window.SetPosition(x,y)
  if s.state.NativeCaptionHidden {if err:=nativeSetCaption(window,false);err!=nil {log.Println("Win32 caption:",err)}}
  if err:=nativeSetDecorations(window,s.state.SquareCorners,s.state.HideDWMBorder);err!=nil {log.Println("DWM decorations:",err)}
+ if !s.state.KeepResizeFrame {if err:=nativeSetResizeFrame(window,false);err!=nil {log.Println("Win32 resize frame:",err)}}
  s.state.WindowID=name
  window.Show()
  s.emitLocked()
@@ -100,6 +102,7 @@ func (s *TestService) SetFrame(show bool) {
  if w:=s.projectionLocked();w!=nil{
   if wasNative {if err:=nativeSetCaption(w,true);err!=nil{log.Println("Win32 caption:",err)}}
   w.SetFrameless(!show)
+  if !s.state.KeepResizeFrame {if err:=nativeSetResizeFrame(w,false);err!=nil{log.Println("Win32 resize frame:",err)}}
  }
  s.emitLocked()
 }
@@ -114,6 +117,7 @@ func (s *TestService) SetHoverFrame(enabled bool) {
  if w:=s.projectionLocked();w!=nil{
   if wasNative {if err:=nativeSetCaption(w,true);err!=nil{log.Println("Win32 caption:",err)}}
   w.SetFrameless(enabled || !s.state.Frame)
+  if !s.state.KeepResizeFrame {if err:=nativeSetResizeFrame(w,false);err!=nil{log.Println("Win32 resize frame:",err)}}
  }
  s.emitLocked()
 }
@@ -134,11 +138,22 @@ func (s *TestService) SetNativeCaptionHidden(hide bool) error {
  if !s.state.Frame || s.state.HoverFrame || s.state.NativeCaptionHidden {
   if s.state.NativeCaptionHidden {if err:=nativeSetCaption(w,true);err!=nil{return err}}
   w.SetFrameless(false)
+  if !s.state.KeepResizeFrame {if err:=nativeSetResizeFrame(w,false);err!=nil{return err}}
  }
  if hide {if err:=nativeSetCaption(w,false);err!=nil{return err}}
  s.state.Frame=true
  s.state.HoverFrame=false
  s.state.NativeCaptionHidden=hide
+ s.emitLocked()
+ return nil
+}
+
+// SetResizeFrame isolates WS_THICKFRAME (the native resizable border).
+// Unlike Frameless, this changes no caption or Wails layout preference.
+func (s *TestService) SetResizeFrame(enabled bool) error {
+ s.mu.Lock();defer s.mu.Unlock()
+ if err:=nativeSetResizeFrame(s.projectionLocked(),enabled);err!=nil{return err}
+ s.state.KeepResizeFrame=enabled
  s.emitLocked()
  return nil
 }
@@ -197,7 +212,7 @@ func main(){
   Assets:application.AssetOptions{Handler:application.AssetFileServerFS(content)},
  })
  svc:=&TestService{app:app,state:TestState{
-  Frame:true,Backdrop:"transparent",Opacity:0,
+  Frame:true,Backdrop:"transparent",Opacity:0,KeepResizeFrame:true,
  }}
  app.RegisterService(application.NewService(svc))
  panel:=app.Window.NewWithOptions(application.WebviewWindowOptions{

@@ -13,6 +13,7 @@ import (
 // This is intentionally a Win32 test, not a supported Wails window option.
 const (
  wsCaption = uintptr(0x00C00000)
+ wsThickFrame = uintptr(0x00040000)
  gwlStyle = uintptr(^uintptr(15)) // -16 (GWL_STYLE)
  swpNoSize = uintptr(0x0001)
  swpNoMove = uintptr(0x0002)
@@ -64,5 +65,23 @@ func nativeSetDecorations(w application.Window,squareCorners,hideBorder bool) er
 func setDWMUint32(hwnd uintptr,attribute uintptr,value uint32) error {
  result,_,_:=dwmSetWindowAttribute.Call(hwnd,attribute,uintptr(unsafe.Pointer(&value)),unsafe.Sizeof(value))
  if int32(result)!=0{return fmt.Errorf("DwmSetWindowAttribute(%d): HRESULT 0x%08x",attribute,uint32(result))}
+ return nil
+}
+
+// nativeSetResizeFrame toggles only WS_THICKFRAME (WS_SIZEBOX).
+// Removing it may disable Windows edge resize; the HTML grip can be tested
+// separately to determine whether Wails can still initiate resizing.
+func nativeSetResizeFrame(w application.Window,enabled bool) error {
+ if w==nil || w.NativeWindow()==nil{return fmt.Errorf("native HWND unavailable")}
+ hwnd:=uintptr(w.NativeWindow())
+ style,_,err:=getWindowLongPtr.Call(hwnd,gwlStyle)
+ if style==0 && err!=syscall.Errno(0){return fmt.Errorf("GetWindowLongPtrW: %w",err)}
+ next:=style &^ wsThickFrame
+ if enabled {next=style|wsThickFrame}
+ if next==style{return nil}
+ previous,_,err:=setWindowLongPtr.Call(hwnd,gwlStyle,next)
+ if previous==0 && err!=syscall.Errno(0){return fmt.Errorf("SetWindowLongPtrW: %w",err)}
+ ok,_,err:=setWindowPos.Call(hwnd,0,0,0,0,0,swpNoSize|swpNoMove|swpNoZOrder|swpNoActivate|swpFrameChanged)
+ if ok==0{return fmt.Errorf("SetWindowPos: %w",err)}
  return nil
 }

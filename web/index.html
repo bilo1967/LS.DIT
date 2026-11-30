@@ -23,6 +23,11 @@ small{color:#536477}
 <button id="borderNormal">Bordo Windows normale</button>
 <button id="borderHidden">Nascondi bordo DWM</button>
 </fieldset>
+<fieldset><legend>Bordo di ridimensionamento Win32 (WS_THICKFRAME)</legend>
+<button id="resizeFrameOn">Mantieni WS_THICKFRAME</button>
+<button id="resizeFrameOff">Rimuovi WS_THICKFRAME</button>
+<small>Controlla se sparisce il residuo di 4 pixel e se funzionano ancora il ridimensionamento dai bordi e dalla maniglia.</small>
+</fieldset>
 <fieldset><legend>Controller WebView2 (ricrea la finestra)</legend>
 <button id="hostStandard">Hosting standard</button><button id="hostComposition">CompositionController (sperimentale)</button>
 </fieldset>
@@ -40,7 +45,7 @@ small{color:#536477}
 <script type="module">
 import {Call,Events} from "/wails/runtime.js";
 const invoke=(method,...args)=>Call.ByName("main.TestService."+method,...args);
-const ids=["frameOn","frameOff","frameHover","nativeCaption","cornersDefault","cornersSquare","borderNormal","borderHidden","hostStandard","hostComposition","nativeTransparent","nativeSolid","nativeBlur","alpha0","alpha50","alpha100"];
+const ids=["frameOn","frameOff","frameHover","nativeCaption","cornersDefault","cornersSquare","borderNormal","borderHidden","resizeFrameOn","resizeFrameOff","hostStandard","hostComposition","nativeTransparent","nativeSolid","nativeBlur","alpha0","alpha50","alpha100"];
 let busy=false;
 let state={squareCorners:false,hideDWMBorder:false};
 function paint(s){
@@ -48,6 +53,7 @@ function paint(s){
  const active={frameOn:s.frame&&!s.hoverFrame&&!s.nativeCaptionHidden,frameOff:!s.frame&&!s.hoverFrame,frameHover:s.hoverFrame,nativeCaption:s.nativeCaptionHidden,
  cornersDefault:!s.squareCorners,cornersSquare:s.squareCorners,
  borderNormal:!s.hideDWMBorder,borderHidden:s.hideDWMBorder,
+ resizeFrameOn:s.keepResizeFrame,resizeFrameOff:!s.keepResizeFrame,
  hostStandard:!s.compositionHosting,hostComposition:s.compositionHosting,
  nativeTransparent:s.backdrop==="transparent",nativeSolid:s.backdrop==="solid",nativeBlur:s.backdrop==="translucent",
  alpha0:s.opacity===0,alpha50:s.opacity===50,alpha100:s.opacity===100};
@@ -56,6 +62,7 @@ function paint(s){
  "Caption: "+(s.nativeCaptionHidden?"rimossa tramite Win32":s.hoverFrame?"solo hover":s.frame?"sì":"no")+
  "\nAngoli DWM: "+(s.squareCorners?"rettangolari":"normali")+
  "\nBordo DWM: "+(s.hideDWMBorder?"nascosto":"normale")+
+ "\nWS_THICKFRAME: "+(s.keepResizeFrame?"presente":"rimosso")+
  "\nHosting WebView2: "+(s.compositionHosting?"CompositionController":"standard")+
  "\nSfondo nativo: "+s.backdrop+
  "\nOpacità HTML: "+s.opacity+"%"+
@@ -71,6 +78,8 @@ const actions={
  cornersSquare:()=>invoke("SetDecorations",true,state.hideDWMBorder),
  borderNormal:()=>invoke("SetDecorations",state.squareCorners,false),
  borderHidden:()=>invoke("SetDecorations",state.squareCorners,true),
+ resizeFrameOn:()=>invoke("SetResizeFrame",true),
+ resizeFrameOff:()=>invoke("SetResizeFrame",false),
  hostStandard:()=>invoke("SetCompositionHosting",false),
  hostComposition:()=>invoke("SetCompositionHosting",true),
  nativeTransparent:()=>invoke("SetBackdrop","transparent"),

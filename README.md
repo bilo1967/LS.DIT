@@ -20,3 +20,7 @@ Suggested tests: Start with standard hosting, transparent background, 0% HTML ba
 ## DWM edge tests (v3)
 
 Windows 11 may retain a thin non-client resize strip or DWM-drawn border after removing WS_CAPTION. Compare the two independent controls **Disable rounded corners** (DWMWA_WINDOW_CORNER_PREFERENCE=33, DWMWCP_DONOTROUND=1) and **Hide DWM border** (DWMWA_BORDER_COLOR=34, DWMWA_COLOR_NONE). Each acts on the existing HWND, without changing the Wails Frameless option or recreating it. DWM APIs require Windows 11 build 22000 or later. Neither control removes the WS_THICKFRAME resize area; if the strip remains, it is likely non-client layout rather than painted DWM decoration.
+
+## Win32 resize-frame isolation (v4)
+
+After applying **Hide only WS_CAPTION**, test **Remove WS_THICKFRAME** without recreating the window. Observe whether the residual top strip disappears, whether text changes position, and whether native edge resize and the HTML resize handle still work. **Keep WS_THICKFRAME** restores it. This setting is preserved when recreating the window. Compare combinations with DWM corners/border settings. Removing WS_THICKFRAME is a diagnostic test, not a proposed production default: it may disable normal resize interactions.
