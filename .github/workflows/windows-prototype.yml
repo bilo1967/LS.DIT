@@ -42,8 +42,23 @@ jobs:
       - name: Install Wails CLI and generate named bindings
         shell: pwsh
         run: |
-          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
-          & "$(go env GOPATH)\\bin\\wails3.exe" generate bindings -names
+          # Go checksum server connections can fail transiently (HTTP/2 stream errors).
+          $cli = Join-Path (go env GOPATH) 'bin/wails3.exe'
+          $installed = $false
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+            if ($LASTEXITCODE -eq 0 -and (Test-Path $cli)) {
+              $installed = $true
+              break
+            }
+            if ($attempt -lt 3) {
+              Write-Warning "Wails CLI installation failed (attempt $attempt/3); retrying..."
+              Start-Sleep -Seconds (5 * $attempt)
+            }
+          }
+          if (!$installed) { throw 'Wails CLI installation failed after three attempts' }
+          & $cli generate bindings -names
+          if ($LASTEXITCODE -ne 0) { throw 'Wails binding generation failed' }
       - name: Stage native Sherpa runtime for tests
         shell: pwsh
         run: |
