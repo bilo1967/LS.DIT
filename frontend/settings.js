@@ -30,7 +30,10 @@ function addICE(item = {}) {
   }
   const remove = document.createElement("button");
   remove.type = "button";
-  remove.textContent = "Rimuovi";
+  remove.className = "ice-remove";
+  remove.title = "Rimuovi server ICE";
+  remove.setAttribute("aria-label", "Rimuovi server ICE");
+  remove.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v6m4-6v6"/></svg>';
   remove.onclick = () => row.remove();
   row.append(remove);
   $("iceRows").append(row);
@@ -73,7 +76,6 @@ async function showSettings() {
 function updateProKeyVisibility() {
   const visible = $("settingsKrokoModel").value === "pro32";
   $("settingsProKeyRow").hidden = !visible;
-  $("settingsProKeyHint").hidden = !visible;
 }
 
 function microphoneIcon() {

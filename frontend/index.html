@@ -81,6 +81,8 @@
 <dialog id="settingsDialog" aria-label="Impostazioni LS.DIT">
   <form id="settingsForm" method="dialog">
     <div class="dialog-header"><h2>Impostazioni</h2><button type="button" id="cancelSettings" class="subtle" aria-label="Chiudi impostazioni">✕</button></div>
+    <div class="settings-body">
+      <div class="settings-column settings-column-local">
     <fieldset class="settings-audio"><legend class="audio-legend"><span id="settingsAudioLegend">Dispositivo audio</span><span class="legend-rule" aria-hidden="true"></span><button type="button" id="settingsRefreshDevices" class="secondary">Aggiorna elenco</button></legend>
       <div class="settings-device-row">
         <label for="settingsDevice" id="settingsDeviceLabel">Dispositivo preferito</label>
@@ -106,9 +108,9 @@
         <label for="settingsProKey">Chiave Kroko Pro</label>
         <input id="settingsProKey" type="password" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Chiave di 64 caratteri (lascia vuoto per conservarla)">
       </div>
-      <small id="settingsProKeyHint" hidden>La chiave resta sul PC e non viene inclusa nel pacchetto.</small>
-      <small>I modelli Community si scaricano da Hugging Face; il Pro dal sito Kroko (al primo utilizzo).</small>
     </fieldset>
+      </div>
+      <div class="settings-column settings-column-network">
     <fieldset class="settings-signaling"><legend>Signaling PeerJS</legend>
       <div class="settings-grid">
         <label>Server<input id="peerHost" required></label>
@@ -120,6 +122,8 @@
     <fieldset class="settings-ice"><legend class="ice-legend"><span>Server ICE (STUN / TURN)</span><span class="legend-rule" aria-hidden="true"></span><button type="button" id="addICE" class="secondary">Aggiungi server</button></legend>
       <div id="iceRows" tabindex="0" role="region" aria-label="Elenco server ICE e STUN"></div>
     </fieldset>
+      </div>
+    </div>
     <div class="dialog-footer">
       <p id="settingsError" class="error" role="alert"></p>
       <div class="dialog-actions"><button type="button" id="closeSettings" class="secondary">Annulla</button><button type="submit" class="primary">Salva</button></div>
