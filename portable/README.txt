@@ -1,260 +1,182 @@
-LS.DIT - Sottotitolazione attiva
-=================================
+LS.DIT - Live Subtitles DIT
+==========================
 
-LS.DIT consente di trasmettere sottotitoli e comunicare fra due computer
-attraverso la rete. I due ruoli sono "Interprete" e "Sala".
+Sottotitolazione dal vivo e respeaking a distanza per Windows x64.
+Autore e copyright: Gabriele Carioli
+Compagnia: DIT - Università di Bologna
+Repository: https://github.com/bilo1967/LS.DIT
 
 AVVIO RAPIDO
 ------------
 
-1. Estrarre tutti i file dell'archivio in una cartella scrivibile.
-   Non separare LS.DIT.exe dalle DLL; i modelli si scaricano al primo utilizzo.
-2. Avviare LS.DIT.exe su entrambi i computer.
-3. Selezionare il ruolo Interprete oppure Sala.
-4. Sul computer Interprete scegliere una delle due modalita':
-   - Riconoscimento vocale integrato: genera sottotitoli dal microfono
-     con il modello italiano Kroko, in locale.
-   - Riconoscimento vocale esterno: condivide una finestra di un'altra
-     applicazione (per esempio, un programma di sottotitolazione).
-5. Comunicare alla Sala il PIN a sei cifre visualizzato dall'Interprete.
-6. In Sala inserire il PIN e premere Connettiti.
+1. Estrarre tutto il pacchetto in una cartella scrivibile. Mantenere
+   LS.DIT.exe insieme alle cartelle kroko-pro e licenses.
+2. Avviare LS.DIT.exe su entrambi i PC; è richiesto Microsoft WebView2.
+3. Scegliere Interprete su una postazione e Sala sull'altra.
+4. Nell'Interprete aprire Setup e scegliere cuffie, microfono e modello.
+5. Scegliere una modalità:
+   - Riconoscimento voc. integrato: genera il PIN; premere poi
+     Avvia riconoscimento per usare il microfono con Kroko locale.
+   - Ric. vocale esterno (condividi finestra): scegliere la finestra
+     dell'applicazione che produce i sottotitoli. La finestra deve
+     essere aperta e non ridotta a icona.
+6. Comunicare il PIN alla Sala. Nella Sala scegliere l'ingresso audio,
+   inserire il PIN e premere Connettiti.
+7. Verificare audio, chat e proiezione. Disconnettiti termina la
+   sessione dopo conferma.
 
-La Sala trasmette l'audio all'Interprete, che puo' ascoltarlo in cuffia.
-Con il riconoscimento integrato, la Sala riceve il testo definitivo.
-Con il riconoscimento esterno, riceve l'immagine della finestra condivisa.
+La Sala invia l'audio all'Interprete, che lo ascolta in cuffia.
+L'Interprete invia testo definitivo in modalità integrata, oppure
+video della finestra scelta in modalità esterna. La chat è bidirezionale.
 
-FUNZIONI PRINCIPALI
--------------------
-
-- Riconoscimento vocale in italiano con Kroko, senza inviare l'audio
-  del microfono a servizi di trascrizione remoti.
-- Visualizzazione locale dei risultati provvisori; proiezione del testo
-  consolidato nella Sala.
-- Comandi vocali personalizzabili per punteggiatura, maiuscole e a capo.
-- "Pulisci sottotitoli" svuota la finestra dei sottotitoli in Sala
-  e riparte con un nuovo testo, senza interrompere il riconoscimento.
-- "Sospendi invio" interrompe solo la trasmissione dei sottotitoli,
-  lasciando attivo il microfono e il riconoscimento. "Riprendi invio"
-  torna a trasmettere i segmenti successivi: quelli pronunciati durante
-  la sospensione non vengono inviati successivamente.
-- Scelta del microfono dell'Interprete e delle cuffie in Setup.
-- Scelta del microfono della Sala e cambio ingresso durante la sessione.
-- Finestra di proiezione separata, riposizionabile e ridimensionabile.
-  E' possibile nascondere la barra del titolo; nella modalita' di
-  condivisione esterna e' disponibile anche il ritaglio dell'immagine.
-- Chat testuale fra i due operatori.
-- Configurazione locale conservata insieme all'applicazione.
-
-Il riconoscimento Kroko e' offline. Per collegare Sala e Interprete,
-invece, e' necessaria la connettivita' verso il server PeerJS e,
-quando richiesto dalla rete, verso i server STUN/TURN configurati.
-L'applicazione puo' inoltre richiedere accesso alla rete per caricare
-alcune risorse dell'interfaccia.
-
-CONFIGURAZIONE PORTABLE
+RICONOSCIMENTO INTEGRATO
 -----------------------
 
-Tutti i file di configurazione si trovano nella sottocartella "config",
-accanto a LS.DIT.exe. Se mancano, vengono creati automaticamente al
-primo avvio. I file esistenti non vengono sovrascritti.
+Il Setup offre Italiano Community 64-L (predefinito), Community 128-L
+e Pro 32-L. Tutti usano il server locale nella cartella kroko-pro.
+Solo Pro richiede una chiave: inserirla nel Setup. Il campo vuoto
+conserva quella già salvata in config\kroko-pro.key.
+
+I modelli non sono inclusi nel pacchetto. Al primo utilizzo vengono
+scaricati e verificati; i successivi avvii usano la cache locale:
+  Community: models\kroko\
+  Pro:       models\kroko-it\pro-32\
+I file restano in formato .data. Non separarli dagli eventuali file
+.verified associati. L'inferenza avviene sul PC dell'Interprete e usa
+il suo microfono; il server ascolta solo su 127.0.0.1.
+
+Il registro mostra il testo provvisorio e i segmenti finali. La Sala
+riceve soltanto il testo definitivo, con eventuali correzioni quando
+una frase o un comando vocale viene completato da segmenti successivi.
+
+- Comandi vocali: modifica espressioni pronunciate e sostituzioni per
+  punteggiatura, testo e ritorni a capo. Nell'editor usare \n per a capo.
+- Pulisci sottotitoli: svuota il testo della Sala senza fermare Kroko.
+- Sospendi invio: lascia attivo il riconoscimento ma esclude dall'invio
+  i segmenti pronunciati durante la sospensione. Riprendi invio
+  prosegue con quelli successivi.
+- Interrompi riconoscimento: arresta motore e microfono mantenendo
+  disponibili chat e collegamento.
+
+Il cambio di microfono dell'Interprete riavvia Kroko senza cancellare
+il testo. Il cambio di modello vale dal successivo avvio del
+riconoscimento. Cuffie e ingresso della Sala si possono cambiare
+anche durante la sessione.
+
+PROIEZIONE
+----------
+
+La proiezione della Sala è una finestra separata, spostabile e
+ridimensionabile. Mostra/Nascondi e la sua X la nascondono o mostrano
+senza interrompere la sessione. Minimizzare la principale lascia
+attiva la proiezione; chiudere l'applicazione chiude entrambe.
+
+Passare il mouse sulla proiezione per mostrare i comandi:
+- Testo: colori, dimensione carattere e trasparenza dello sfondo
+  (0% opaco, 100% invisibile).
+- Video: Crop seleziona un rettangolo; OK/Invio conferma, Cancel/Esc
+  annulla, Restore ripristina immagine intera e dimensioni precedenti.
+
+Nascondi barra titolo rimuove la cornice e rende disponibile una
+maniglia per spostare la finestra. Sottotitoli in primo piano mantiene
+la finestra sopra le altre. Posizione, dimensioni, trasparenza e
+opzioni della cornice vengono salvate nelle preferenze.
+
+Nella modalità esterna, Cambia condivisione sostituisce la finestra
+trasmessa; Interrompi ferma il video mantenendo chat e audio.
+
+CONFIGURAZIONE
+--------------
+
+I file si trovano in config accanto a LS.DIT.exe. Quelli mancanti
+vengono creati all'avvio; quelli presenti vengono conservati.
 
 config\signaling.json
-  host       Nome del server di collegamento PeerJS.
-  port       Porta del server.
-  path       Percorso del servizio, normalmente "/".
-  secure     true per usare una connessione protetta (TLS).
-  iceServers Elenco dei server STUN/TURN; per TURN possono essere
-             richiesti username e credential.
-  Modificare questi valori solo se si utilizza un'infrastruttura
-  di collegamento diversa da quella predefinita.
-  Attenzione: eventuali credenziali TURN sono memorizzate in chiaro.
+  PeerJS (host, port, path, secure) e server ICE/STUN/TURN (iceServers).
+  Il Setup permette di modificarli; valgono dalla connessione successiva.
 
 config\preferences.json
-  common.role                  Ultimo ruolo selezionato.
-  interpreter.outputDeviceId   Uscita audio/cuffie dell'Interprete.
-  interpreter.microphoneId     Microfono usato dal riconoscimento.
-  room.inputDeviceId          Ingresso audio della Sala.
-  room.hideProjectionTitlebar Nasconde la barra titolo della proiezione.
-  room.projection             Coordinate x/y e dimensioni width/height,
-                              salvate automaticamente (se presenti).
-  Il vecchio formato preferences.json non viene migrato.
+  common.role: ruolo.
+  interpreter.outputDeviceId: cuffie.
+  interpreter.microphoneId: microfono per Kroko.
+  room.inputDeviceId: audio della Sala.
+  room.hideProjectionTitlebar: cornice della proiezione.
+  room.projectionAlwaysOnTop: proiezione in primo piano.
+  room.subtitleTransparency: trasparenza dello sfondo testuale.
+  room.projection: x, y, width, height della proiezione, se presenti.
 
 config\voice-commands.json
-  Contiene le frasi riconosciute e le relative sostituzioni.
-  Ogni voce contiene "t" (frase pronunciata) e "r" (testo inserito).
-  Esempio: {"t": "punto fermo", "r": ". "}
-  Si puo' modificare anche dalla finestra "Comandi vocali".
+  Array di oggetti con t (espressione pronunciata) e r (sostituzione).
+  Esempio: {"t":"punto fermo","r":". "}
 
 config\kroko.json
-  Regola la segmentazione del riconoscimento vocale. I valori sono
-  espressi in SECONDI:
-
   {
     "model": "64",
     "rule1MinTrailingSilence": 0.25,
     "rule2MinTrailingSilence": 0.125,
     "rule3MinUtteranceLength": 10
   }
+  model: 64, 128 oppure pro32.
+  Le soglie sono in secondi: rule1 conclude i segmenti senza parole,
+  rule2 quelli con parole dopo il silenzio indicato, rule3 forza la
+  fine del segmento raggiunta la durata indicata.
+  Valori più brevi anticipano la finalizzazione ma possono frammentare
+  le frasi; non rendono più veloce il calcolo del modello.
+  Per modificarli: interrompere il riconoscimento, salvare il file
+  con numeri maggiori di zero e non superiori a 120, riavviare Kroko.
 
-  model
-    Modello scelto: "64" (Community 64-L predefinito), "128" oppure
-    "pro32" (richiede una chiave Pro).
+config\kroko-pro.key
+  Chiave Pro locale di 64 caratteri alfanumerici. Non è richiesta
+  per Community e non deve essere distribuita con il pacchetto.
 
-  rule1MinTrailingSilence
-    Durata del silenzio necessaria a chiudere un segmento quando il
-    riconoscitore non ha ancora prodotto parole.
-    Diminuirla puo' provocare piu' chiusure durante le pause; aumentarla
-    fa attendere piu' a lungo prima di considerare concluso il segmento.
+REGISTRO E DIAGNOSTICA
+---------------------
 
-  rule2MinTrailingSilence
-    Durata del silenzio necessaria a chiudere un segmento dopo che
-    il riconoscitore ha prodotto delle parole.
-    Diminuirla rende piu' rapida la comparsa del testo definitivo,
-    ma puo' spezzare una frase in piu' segmenti.
-    Aumentarla lascia piu' tempo per continuare la frase, ma ritarda
-    la finalizzazione quando ci si ferma.
+Copia include anche i dettagli tecnici nascosti del registro;
+Pulisci svuota solo il registro in memoria.
 
-  rule3MinUtteranceLength
-    Durata massima di un segmento prima di forzarne la chiusura,
-    anche se non c'e' una pausa sufficiente.
-    Diminuirla produce segmenti piu' brevi; aumentarla consente
-    segmenti piu' lunghi. Non accelera il calcolo del modello.
+Per salvare gli eventi creare logs accanto all'eseguibile. Ogni
+ruolo/sessione usa un file YYYYMMDD-HHMMSS-interpreter.log o -room.log.
 
-  Queste tre soglie NON modificano la velocita' di inferenza:
-  modificano soltanto quando il testo viene considerato definitivo.
-  Il testo provvisorio puo' comparire prima della finalizzazione.
+Per la diagnostica Kroko creare debug accanto all'eseguibile:
+- kroko-final-segments.txt: segmenti grezzi definitivi, uno per riga,
+  con spazi originali; a capo e backslash interni sono rappresentati
+  con escape.
+- kroko-debug.jsonl: eventi ASR e pacchetti di sottotitoli inviati.
+  Gli snapshot outgoing contengono intenzionalmente tutto il testo
+  condiviso, così la Sala può applicare anche correzioni precedenti.
 
-  I nuovi default privilegiano la latenza dei sottotitoli. Per
-  registrazioni e dettatura convengono soglie piu' conservative.
-  I valori gia' presenti in config\\kroko.json non vengono sovrascritti:
-  per applicare i nuovi default, aggiornare manualmente il file oppure
-  eliminarlo prima dell'avvio dell'applicazione.
+LS.DIT non crea logs e debug automaticamente. I file di debug vengono
+accodati tra sessioni; rinominarli prima di una prova per separarla.
+Non vengono registrati campioni audio. Per disabilitare la raccolta,
+chiudere l'applicazione e rimuovere o rinominare le cartelle.
+I file possono contenere testo riservato: controllarli prima di inviarli.
 
-  Per provarne altri valori:
-    1. Interrompere il riconoscimento nell'applicazione.
-    2. Modificare config\kroko.json con un editor di testo.
-    3. Salvare un JSON valido, mantenendo i numeri senza virgolette.
-    4. Riavviare il riconoscimento: le nuove soglie saranno lette
-       all'inizio della sessione, senza riavviare LS.DIT.
+RETE E NOTE D'USO
+----------------
 
-  I valori devono essere maggiori di zero e non superiori a 120.
-  Se il file non e' valido, Kroko segnala un errore.
+Il riconoscimento avviene localmente dopo il download del modello.
+L'applicazione carica PeerJS da jsDelivr e usa i servizi PeerJS e
+STUN/TURN configurati per collegare le postazioni. Queste operazioni
+richiedono accesso alla rete.
 
-DIAGNOSTICA DEL RICONOSCIMENTO
-------------------------------
+Il PIN identifica la sessione; non è una password. Le credenziali
+TURN e la chiave Pro sono memorizzate in chiaro: non pubblicarle e
+non includerle negli archivi distribuiti.
 
-Solo se la directory debug esiste accanto all'eseguibile, l'Interprete
-registra i risultati dettagliati in:
-  debug\kroko-final-segments.txt
-  debug\kroko-debug.jsonl
+Non avviare LS.DIT.exe dentro l'archivio compresso. Per trasferire
+l'applicazione copiare la cartella completa. Verificare i dispositivi
+salvati se il PC di destinazione è diverso.
 
-Il primo contiene SOLO i risultati definitivi di Kroko, uno per riga,
-nel loro ordine originale. Non vengono eseguiti trim, sostituzioni delle
-keyword o correzioni di punteggiatura. Spazi iniziali e finali sono
-conservati. Solo eventuali ritorni a capo interni e backslash vengono
-rappresentati con sequenze escape, per mantenere una riga per segmento.
-Il file si accumula nelle sessioni successive: eliminarlo o rinominarlo
-prima di una nuova prova permette di ottenere un corpus separato.
+Per segnalare un problema indicare numero build, versione Windows,
+ruolo, modalità, modello e passaggi per riprodurlo. Allegare il
+registro solo dopo aver eliminato eventuali informazioni riservate.
 
-Il secondo file contiene la diagnostica dettagliata:
+RIFERIMENTI
+-----------
 
-Ogni riga contiene un evento con data/ora. In particolare:
-  model-ready   Modello caricato e pronto; tempo di inizializzazione.
-  first-audio   Arrivo dei primi campioni dal microfono.
-  first-result  Tempo trascorso fino al primo risultato riconosciuto.
-  asr-interim   Testo provvisorio grezzo di Kroko.
-  asr-final     Segmento definitivo grezzo di Kroko.
-  outgoing      Sottotitoli o comandi di sistema passati all'invio
-                verso la Sala ("transcript" e "subtitle-clear").
-
-Nel riconoscimento integrato, l'assemblaggio dei sottotitoli considera
-gli spazi indicati dai token Kroko, anche quando il testo definitivo
-presentato dal modello non li mostra. Tutti i segmenti finali vengono trasmessi immediatamente. Se un comando
-vocale viene completato dal segmento seguente, la Sala riceve uno
-snapshot aggiornato che corregge il testo precedentemente visualizzato.
-
-I testi sono registrati senza eliminare eventuali spazi iniziali
-o finali. Il file permette di confrontare il riconoscimento con i
-sottotitoli effettivamente trasmessi e di studiare la punteggiatura.
-
-Attenzione: il log contiene il testo pronunciato. Non condividerlo
-senza aver verificato l'assenza di informazioni riservate.
-Il file puo' essere eliminato dopo i test.
-
-NOTE D'USO
-----------
-
-- Il software necessita del runtime Microsoft WebView2 su Windows.
-- Per il riconoscimento integrato, autorizzare l'uso del microfono.
-- Non eseguire LS.DIT.exe direttamente dall'archivio compresso.
-- Per trasportare le proprie impostazioni su un altro PC, copiare
-  l'intera cartella, inclusa "config".
-- Il PIN serve per abbinare i due computer: non e' una password
-  e non sostituisce un sistema di autenticazione.
-- Non diffondere archivi che contengano credenziali TURN riservate.
-
-CREDITI
--------
-
-Kroko ASR (modello italiano Community):
-https://kroko.ai/
-https://huggingface.co/Banafo/Kroko-ASR
-
-Il modello Community e' ridistribuito con attribuzione e secondo
-le condizioni della sua licenza Creative Commons BY-SA.
-Le informazioni di attribuzione sono nella cartella "licenses".
-
-Motore di inferenza sherpa-onnx: https://github.com/k2-fsa/sherpa-onnx
-
-
-MODELLI KROKO COMMUNITY
-----------------------
-
-Nel Setup dell'Interprete si puo' scegliere il modello italiano Community
-64-L (predefinito) oppure 128-L. Il download automatico da Hugging Face
-(circa 156 MB) avviene al primo utilizzo, con verifica SHA-256.
-Dopo il download, il riconoscimento funziona senza connessione Internet.
-La cartella del programma deve essere scrivibile. I componenti ONNX
-sono salvati in models\kroko-it\community-64 e community-128.
-Il file .data e' un contenitore dei file ONNX per sherpa-onnx.
-I modelli Pro richiedono un runtime e una licenza separati e non sono
-ancora supportati.
-
-
-KROKO PRO 32-L (SPERIMENTALE)
-----------------------------
-
-Nel Setup dell'Interprete selezionare Italiano Pro 32-L e inserire la
-propria chiave Kroko di 64 caratteri. Il modello .data viene scaricato
-alla prima esecuzione da download.kroko.ai in models\\kroko-it\\pro-32.
-L'inferenza e' locale e usa il runtime in kroko-pro\\.
-Il runtime Pro fornito con questa versione ascolta soltanto su
-127.0.0.1, senza esporre il WebSocket alla rete locale.
-Non pubblicare config\\kroko-pro.key, ne' condividere la propria chiave.
-
-Kroko Pro e Community condividono le tre soglie di fine segmento definite
-in config\\kroko.json. Le modifiche hanno effetto al prossimo avvio del
-riconoscimento.
-
-
-LOG FACOLTATIVI E NUOVA CONFIGURAZIONE
-------------------------------------
-Per salvare il registro eventi, creare la cartella logs accanto a LS.DIT.exe.
-I log sono separati per ruolo/sessione: YYYYMMDD-HHMMSS-interpreter.log oppure -room.log.
-Per la diagnostica Kroko creare la cartella debug: kroko-debug.jsonl e
-kroko-final-segments.txt vengono scritti solo se debug esiste.
-LS.DIT non crea automaticamente queste cartelle.
-preferences.json contiene le sezioni common, interpreter e room.
-Il modello Kroko e' in kroko.json, campo model (64, 128, pro32).
-La geometria della finestra proiezione viene conservata in room.projection.
-Il vecchio preferences.json non viene migrato.
-I log possono contenere informazioni sensibili: non distribuirli.
-
-TRASPARENZA PROIEZIONE (SOTTOTITOLI TESTUALI)
-------------------------------------------------
-Nella finestra di proiezione testuale, accanto al cambio colori compare lo
-slider Trasparenza (0%=sfondo opaco, 100%=sfondo invisibile).
-Il valore viene salvato in config\\preferences.json, room.subtitleTransparency.
-L'opzione 'Nascondi barra titolo finestra di proiezione' rimuove anche il bordo
-DWM, come verificato nel prototipo Windows. La trasparenza non modifica il
-video della proiezione in modalita' screen share.
+Kroko: https://kroko.ai/
+Modelli Community: https://huggingface.co/Banafo/Kroko-ASR
+Runtime: https://github.com/kroko-ai/kroko-onnx
+Attribuzioni: licenses\KROKO-ATTRIBUTION.txt
+Guida tecnica e test: https://github.com/bilo1967/LS.DIT

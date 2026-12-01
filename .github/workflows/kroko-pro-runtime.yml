@@ -1,13 +1,7 @@
-name: Build Kroko Pro runtime for Windows
+name: Build Kroko runtime for Windows
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
-      - experiment/kroko-64l
-    paths:
-      - ".github/workflows/kroko-pro-runtime.yml"
 
 permissions:
   contents: write
@@ -118,9 +112,10 @@ jobs:
           cat > kroko-pro-notes.txt <<'NOTES'
           Windows x64 Kroko Pro ONNX runtime, compiled from kroko-ai/kroko-onnx
           upstream commit f572b3b9494bef692142e05f3e1f0120845109b5.
-          Licensed runtime only: no model weights or activation keys included.
-          Built with KROKO_LICENSE=ON. Requires a user-provided valid license.
-          Server bound to 127.0.0.1 only (patched at build time).\n          Runtime is experimental and intended for LS.DIT.
+          Runtime only: no model weights or activation keys included.
+          Built with KROKO_LICENSE=ON: Community models need no key; Pro models
+          require a user-provided valid license.
+          Server bound to 127.0.0.1 only (patched at build time), for LS.DIT.
           NOTES
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$tag" "$archive" "$archive.sha256" --repo "$GITHUB_REPOSITORY" --clobber

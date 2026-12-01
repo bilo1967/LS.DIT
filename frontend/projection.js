@@ -1,5 +1,6 @@
 // LS.DIT projection: independent window, Wails events for local WebRTC signaling.
-import { Call, Events } from "/wails/runtime.js";
+import { Events } from "/wails/runtime.js";
+import { callService } from "./backend.js";
 import { initProjectionCrop } from "./projection-crop.js";
 
 const video = document.getElementById("projection");
@@ -31,14 +32,14 @@ transparencySlider.addEventListener("input",() => applyTransparency(transparency
 transparencySlider.addEventListener("change",async () => {
   const value = Number(transparencySlider.value);
   try {
-    await Call.ByName("main.ProjectionService.SaveSubtitleTransparency",value);
+    await callService("ProjectionService", "SaveSubtitleTransparency",value);
     savedTransparency = value;
   } catch (error) {
     applyTransparency(savedTransparency);
     console.error("Salvataggio trasparenza:",error);
   }
 });
-Call.ByName("main.ProjectionService.SubtitleTransparency")
+callService("ProjectionService", "SubtitleTransparency")
   .then(value => {savedTransparency=value;applyTransparency(value)})
   .catch(console.error);
 themeButton.onclick = () => {
@@ -46,6 +47,7 @@ themeButton.onclick = () => {
   document.documentElement.classList.toggle("theme-light", lightTheme);
   themeButton.textContent = lightTheme ? "Bianco su nero" : "Nero su bianco";
 };
+// Change subtitle font size within the supported display range.
 function resizeSubtitle(delta) {
   subtitleFontSize = Math.min(96,Math.max(16,subtitleFontSize + delta));
   textProjection.style.setProperty("--subtitle-size",subtitleFontSize+"px");
@@ -54,7 +56,7 @@ document.getElementById("fontDecrease").onclick = () => resizeSubtitle(-4);
 document.getElementById("fontIncrease").onclick = () => resizeSubtitle(4);
 const projectionCrop = initProjectionCrop(video);
 // A frameless projection exposes a hover-only native drag handle.
-Call.ByName("main.ProjectionService.IsTitlebarHidden")
+callService("ProjectionService", "IsTitlebarHidden")
   .then(hidden => document.documentElement.classList.toggle("frameless", hidden))
   .catch(console.error);
 let pc = null;
@@ -63,11 +65,13 @@ let earlyCandidates = [];
 const emit = (name, data = {}) => Events.Emit("sadit:projection:" + name, data).catch(console.error);
 const debug = (message, details = "") => emit("debug", {message, details});
 
+// Show a placeholder when no subtitle stream is ready.
 function message(text) {
   placeholder.textContent = text;
   placeholder.style.display = "flex";
 }
 
+// Release the local peer connection and reset projection state for a new session.
 function stop() {
   if (pc) {
     pc.ontrack = null;

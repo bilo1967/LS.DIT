@@ -18,8 +18,7 @@ test("publishes the entire final segment immediately, including its last word",(
   const a=create();
   assert.equal(a.push("In mezzo a una immensa"),"In mezzo a una immensa");
   assert.equal(a.push(" distesa di sterpaglie"),"In mezzo a una immensa distesa di sterpaglie");
-  assert.equal(a.flush(),a.text);
-  assert.equal(a.pending,"");
+  assert.equal(a.text,"In mezzo a una immensa distesa di sterpaglie");
 });
 
 test("native initial token whitespace decides whether words join",()=>{

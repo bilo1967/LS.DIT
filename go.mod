@@ -1,4 +1,4 @@
-module github.com/bilo1967/SA.DIT
+module github.com/bilo1967/LS.DIT
 
 go 1.26
 

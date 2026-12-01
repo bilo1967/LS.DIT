@@ -1,5 +1,8 @@
 // LS.DIT - one desktop app, two roles, compact interface, PeerJS and local projection.
-import { Call, Events } from "/wails/runtime.js";
+import { Events } from "/wails/runtime.js";
+import { callService } from "./backend.js";
+import { initSessionLog } from "./session-log.js";
+import { replaceMicrophoneTrack } from "./audio-devices.js";
 import { initSettings } from "./settings.js";
 import { initProjectionWindow } from "./projection-window.js";
 import { initKrokoSpeech } from "./kroko-speech.js";
@@ -9,12 +12,8 @@ const $ = id => document.getElementById(id);
 let role = null;
 let signaling = null, preferences = {};
 let savePrefs = async () => {};
-// Serialize native writes so role switches and per-session files remain ordered.
-let logWriteQueue = Promise.resolve();
-function persistLog(method,...args) {
-  logWriteQueue=logWriteQueue.then(()=>Call.ByName("main.LogService."+method,...args))
-    .catch(error=>console.warn("LS.DIT log file:",error));
-}
+const sessionLog = initSessionLog({element:$("log"), getRole:() => role});
+const {log, interim:logInterim, persist:persistLog} = sessionLog;
 let peer = null, data = null, media = null;
 let localStream = null, remoteStream = null;
 let busy = false;
@@ -29,7 +28,6 @@ let recognitionListening = false;
 let remoteRecognitionListening = false;
 let remoteSubtitlesSuspended = false;
 let transmissionIndicatorTimer = null;
-let interimLogEntry = null;
 let voiceCommands = {get: () => []};
 let switchingSharing = false;
 let projectionPC = null;
@@ -51,9 +49,10 @@ const projectionWindow = initProjectionWindow({
 
 // Preserve the exact outgoing subtitle snapshot in the portable diagnostic JSONL.
 function recordSubtitlePacket(type, payload) {
-  Call.ByName("main.KrokoDiagnosticsService.RecordTransmission", JSON.stringify({type, payload}))
+  callService("KrokoDiagnosticsService", "RecordTransmission", JSON.stringify({type, payload}))
     .catch(error => log("Diagnostica Kroko non scritta.", error.message, "error"));
 }
+// Send complete, revisioned subtitle snapshots only to the active integrated session.
 function sendSubtitlePacket(payload) {
   if (role !== "interpreter" || sessionMode !== "integrated" || !data?.open) return;
   data.send(payload);
@@ -76,6 +75,7 @@ function transmissionMode() {
     : remoteStream?.getVideoTracks();
   return tracks?.some(track => track.readyState === "live" && !track.muted && track.enabled) ? "video" : null;
 }
+// Reflect actual media/transcription activity without changing connection state.
 function updateTransmissionIndicator() {
   const indicator = $("transmissionIndicator");
   const mode = transmissionMode();
@@ -84,10 +84,12 @@ function updateTransmissionIndicator() {
   indicator.setAttribute("aria-label", mode === "text" ? "Trasmissione sottotitoli attiva" : "Trasmissione video attiva");
   indicator.title = mode === "text" ? "Trasmissione sottotitoli attiva" : "Trasmissione video attiva";
 }
+// Tell the room whether recognition and subtitle publication are active.
 function sendSubtitleState() {
   if (role !== "interpreter" || sessionMode !== "integrated" || !data?.open) return;
   data.send({type:"subtitle-state",recognition:recognitionListening,suspended:subtitleTransmissionSuspended});
 }
+// Keep the pause button and transmission indicator aligned.
 function updateSubtitleTransmissionButton() {
   const button = $("suspendSubtitles");
   button.textContent = subtitleTransmissionSuspended ? "Riprendi invio" : "Sospendi invio";
@@ -95,59 +97,19 @@ function updateSubtitleTransmissionButton() {
   updateTransmissionIndicator();
 }
 
-// Keep the full log in the DOM; display only user-facing events.
-const essentialLog = /sottotitoli|kroko pronto|kroko pro:|kroko: microfono|scaricamento modello|modello .*scaricato|modello .*già presente|per usare il modello|riconoscimento vocale|trascrizione:|modalità|PIN creato|canale chat|collegat[oa]|disconness|audio della sala acquisito|audio della sala ricevuto|video dell'interprete ricevuto|flusso remoto ricevuto|finestra selezionata|condivisione|sessione terminata|proiezione attiva|video collegato alla finestra|finestra condivisa modificata|nuova finestra|ingresso audio della sala modificato|microfono non autorizzato|autorizzare l'ascolto|non riesco|impossibile|interrotta|scollegat[oa]/i;
-function log(message, technical = "", level = "info") {
-  const item = document.createElement("div");
-  const visible = level === "error" || level === "transcript" || level === "interim" ||
-    level === "recognition-stopped" || level === "recognition-running" ||
-    (level !== "diagnostic" && essentialLog.test(message));
-  item.className = "log-entry " + level + (visible ? "" : " diagnostic");
-  const time = document.createElement("span");
-  time.className = "time";
-  time.textContent = new Date().toLocaleTimeString();
-  const caption = document.createElement("span");
-  caption.className = "message";
-  caption.textContent = message;
-  item.append(time, caption);
-  if (technical) {
-    const details = document.createElement("div");
-    details.className = "detail";
-    details.textContent = technical;
-    item.append(details);
-  }
-  $("log").append(item);
-  $("log").scrollTop = $("log").scrollHeight;
-  if (role) persistLog("AppendLog",String(message),String(technical),String(level));
-}
-// Update the single provisional entry instead of flooding the event log.
-function logInterim(text) {
-  if (!text) { interimLogEntry?.remove(); interimLogEntry = null; return; }
-  if (!interimLogEntry || !interimLogEntry.isConnected) {
-    interimLogEntry = document.createElement("div");
-    interimLogEntry.className = "log-entry interim";
-    const time = document.createElement("span");
-    time.className = "time";
-    time.textContent = new Date().toLocaleTimeString();
-    const content = document.createElement("span");
-    content.className = "message";
-    interimLogEntry.append(time, content);
-    $("log").append(interimLogEntry);
-  }
-  interimLogEntry.querySelector(".message").textContent = "Parziale: " + text;
-  if (role) persistLog("AppendLog","Parziale: "+text,"","interim");
-  $("log").scrollTop = $("log").scrollHeight;
-}
+// Show a user-facing error in both the status area and diagnostic log.
 function failure(description, error) {
   log(description, error?.message || String(error || ""), "error");
   setStatus(description, "error");
 }
+// Update the shared connection status and its activity indicator.
 function setStatus(label, kind = "") {
   $("connLabel").textContent = label;
   $("statusText").textContent = label;
   $("connDot").className = "dot " + kind;
   updateTransmissionIndicator();
 }
+// Enable session controls while keeping audio-device selection available.
 function connectionActive(yes) {
   $("changeSharing").classList.toggle("hidden", !(yes && role === "interpreter" && sessionMode === "external"));
   $("stopSharing").classList.toggle("hidden", !(yes && role === "interpreter" && sessionMode === "external"));
@@ -158,8 +120,8 @@ function connectionActive(yes) {
   // The room must be able to change its microphone during a session.
   $("deviceSelect").disabled = false;
 }
+// End the current session before applying the selected role and its devices.
 function newRole(next) {
-  speechTest.stop();
   disconnect(false);
   role = next;
   persistLog("StartSession",role);
@@ -180,6 +142,7 @@ function newRole(next) {
   log(role === "interpreter" ? "Modalità Interprete pronta." : "Modalità Sala pronta.");
   savePrefs({common:{role:next}}).catch(e => log("Non riesco a memorizzare il ruolo.", e.message, "error"));
 }
+// Build PeerJS configuration from the validated portable settings.
 function peerOptions() {
   return {
     host: signaling.host,
@@ -190,6 +153,7 @@ function peerOptions() {
     config: { iceServers: signaling.iceServers || [] },
   };
 }
+// Discard obsolete peer errors and recover from connection-establishment failures.
 function peerFailure(error, originPeer) {
   if (peer !== originPeer) return;
   const type = String(error?.type || "");
@@ -201,6 +165,7 @@ function peerFailure(error, originPeer) {
     failure(reason, error);
   } else failure("Errore del collegamento PeerJS.", error);
 }
+// Create a signaling endpoint and bind lifecycle errors to its own identity.
 function makePeer(id) {
   if (!window.Peer) throw new Error("La libreria PeerJS non è disponibile. Verifica la connessione Internet.");
   const p = id ? new window.Peer(id, peerOptions()) : new window.Peer(peerOptions());
@@ -209,6 +174,7 @@ function makePeer(id) {
   p.on("close", () => { if (peer === p) setStatus("Connessione terminata"); });
   return p;
 }
+// Render chat text without interpreting remote content as HTML.
 function addMessage(text, mine = false) {
   const empty = $("messages").querySelector(".empty-chat");
   if (empty) empty.remove();
@@ -222,6 +188,7 @@ function addMessage(text, mine = false) {
   $("messages").append(bubble);
   $("messages").scrollTop = $("messages").scrollHeight;
 }
+// Own one data channel for chat, mode negotiation and revisioned subtitle snapshots.
 function attachData(connection) {
   if (data && data !== connection) { connection.close(); return; }
   data = connection;
@@ -231,7 +198,7 @@ function attachData(connection) {
       connection.send({type:"session-mode",mode:sessionMode});
       if (sessionMode === "integrated") {
         sendSubtitleState();
-        sendSubtitlePacket({type:"transcript",...speechTest.snapshot()});
+        sendSubtitlePacket({type:"transcript",...speech.snapshot()});
       }
     }
     connectionActive(true);
@@ -242,6 +209,7 @@ function attachData(connection) {
     log("Canale chat e segnalazione attivo.");
   });
   data.on("data", payload => {
+    if (data !== connection) return;
     if (!payload || typeof payload !== "object") return;
     if (payload.type === "session-end") {
       disconnect(false);
@@ -294,13 +262,15 @@ function attachData(connection) {
   });
   data.on("error", error => { if (data === connection) failure("La chat non è disponibile.", error); });
 }
+// Route the floor audio to the interpreter’s chosen playback device.
 async function chooseAudioSink(deviceId) {
   const audio = $("incomingAudio");
   if (!audio) return;
   if (typeof audio.setSinkId === "function") {
-    try { await audio.setSinkId(deviceId); } catch (e) { failure("Non riesco a selezionare l'uscita audio.", e); }
+    await audio.setSinkId(deviceId);
   } else if (deviceId) log("WebView2 non permette di scegliere le cuffie: uso l'uscita predefinita.");
 }
+// Refresh device choices and request permission only when labels are unavailable.
 async function refreshDevices(requestPermission = false) {
   const select = $("deviceSelect");
   const selected = select.value || (role === "room" ? preferences.room.inputDeviceId : preferences.interpreter.outputDeviceId) || "";
@@ -324,6 +294,7 @@ async function refreshDevices(requestPermission = false) {
     log("Impossibile elencare i dispositivi audio.", e.message, "error");
   }
 }
+// Acquire the room microphone and refresh the device labels after permission.
 async function selectedAudio() {
   const deviceId = $("deviceSelect").value;
   const stream = await navigator.mediaDevices.getUserMedia({audio: deviceId ? { deviceId:{exact:deviceId} } : true, video:false});
@@ -331,10 +302,12 @@ async function selectedAudio() {
   refreshDevices(false);
   return stream;
 }
+// Release every local media track when the peer session ends.
 function stopTracks() {
   localStream?.getTracks().forEach(t => t.stop());
   localStream = null;
 }
+// Detach all peer references before firing transport close callbacks.
 function closeNetwork() {
   // Detach references before closing the connections: close() can invoke event
   // handlers synchronously, and old callbacks must not reset a new session.
@@ -356,16 +329,17 @@ function notifySessionEnd() {
 }
 window.addEventListener("sadit:main-closing", notifySessionEnd);
 
+// Return the workspace to an idle state and release capture, transport and timers.
 function disconnect(writeLog = true) {
   if (writeLog) notifySessionEnd();
-  speechTest.stop();
+  speech.stop();
   recognitionListening = false;
   remoteRecognitionListening = false;
   remoteSubtitlesSuspended = false;
   clearInterval(transmissionIndicatorTimer);
   transmissionIndicatorTimer = null;
   subtitleTransmissionSuspended = false;
-  speechTest.setPublishing(true);
+  speech.setPublishing(true);
   updateSubtitleTransmissionButton();
   sessionMode = null;
   roomMode = null;
@@ -457,9 +431,10 @@ async function prioritizeTextEncoding(call, label) {
   }
 }
 
+// Start external recognition by capturing a window and advertising an interpreter PIN.
 async function startInterpreter() {
-  persistLog("StartSession","interpreter");
   if (busy) return;
+  persistLog("StartSession","interpreter");
   sessionMode = "external";
   $("startIntegrated").disabled = true;
   busy = true;
@@ -492,7 +467,8 @@ async function startInterpreter() {
       incomingCall.on("stream", stream => {
         log("Interprete: flusso audio remoto ricevuto.", "Tracce audio: " + stream.getAudioTracks().length);
         $("incomingAudio").srcObject = stream;
-        chooseAudioSink($("deviceSelect").value);
+        chooseAudioSink($("deviceSelect").value)
+          .catch(error => failure("Non riesco a selezionare l'uscita audio.", error));
         $("incomingAudio").play().catch(e => log("Premi sulla finestra per autorizzare l'ascolto.", e.message));
         log("Audio della sala ricevuto.");
       });
@@ -525,18 +501,18 @@ async function startInterpreter() {
 
 // Integrated mode publishes text while still receiving the floor audio from the room.
 function startIntegrated() {
-  persistLog("StartSession","interpreter");
   if (busy) return;
-  if (!speechTest.supported) {
+  persistLog("StartSession","interpreter");
+  if (!speech.supported) {
     failure("Kroko non disponibile.");
     return;
   }
   busy = true;
   sessionMode = "integrated";
   subtitleTransmissionSuspended = false;
-  speechTest.setPublishing(true);
+  speech.setPublishing(true);
   updateSubtitleTransmissionButton();
-  speechTest.clear();
+  speech.clear();
   $("startInterpreter").disabled = true;
   $("startIntegrated").disabled = true;
   setStatus("Registrazione PIN per sottotitoli testuali", "waiting");
@@ -556,7 +532,8 @@ function startIntegrated() {
       incoming.on("stream", stream => {
         if (media !== incoming) return;
         $("incomingAudio").srcObject = stream;
-        chooseAudioSink($("deviceSelect").value);
+        chooseAudioSink($("deviceSelect").value)
+          .catch(error => failure("Non riesco a selezionare l'uscita audio.", error));
         $("incomingAudio").play().catch(error =>
           log("Premi sulla finestra per autorizzare l'ascolto.", error.message));
         log("Audio della sala ricevuto.");
@@ -612,11 +589,12 @@ function reserveIncomingVideoChannel(stream) {
     stream.getVideoTracks().length + " · " + videoTrack.readyState);
 }
 
+// Connect the room to the interpreter’s six-digit PIN and negotiate the mode.
 async function joinRoom() {
-  persistLog("StartSession","room");
   if (busy) return;
   const pin = $("pinInput").value.trim();
   if (!/^\d{6}$/.test(pin)) { failure("Inserisci il PIN di sei cifre dell'interprete."); return; }
+  persistLog("StartSession","room");
   busy = true;
   $("joinRoom").disabled = true;
   setStatus("Collegamento con l'interprete", "waiting");
@@ -684,6 +662,7 @@ async function startProjection() {
   // Revealing the same page preserves both the WebRTC connection and its crop.
   await projectionWindow.show();
 }
+// Retry the local readiness handshake until the existing projection page responds.
 function probeProjection() {
   if (!remoteStream || projectionConnected) return;
   projectionProbeCount++;
@@ -753,6 +732,7 @@ async function reportVideoStats() {
   } catch(e) { log("Non riesco a leggere le statistiche video.", e.message, "error"); }
 }
 
+// Send nonempty chat text over the established reliable data channel.
 function sendChat(event) {
   event.preventDefault();
   const text = $("chatText").value.trim();
@@ -859,8 +839,8 @@ Events.On("sadit:projection:error", event => {
   if (msg.session === projectionSession)
     failure("Errore nella finestra di proiezione.", new Error(msg.message || "Errore sconosciuto"));
 });
-const speechTest = initKrokoSpeech({
-  button: $("speechTestToggle"),
+const speech = initKrokoSpeech({
+  button: $("recognitionToggle"),
   log,
   getCommands: () => voiceCommands.get(),
   onListeningChange: running => {
@@ -931,6 +911,7 @@ async function changeSharing() {
   }
 }
 
+// Let an explicit session-button action end all current media streams.
 function confirmDisconnect() {
   if (window.confirm("Disconnettere LS.DIT e interrompere i flussi audio e video?")) disconnect();
 }
@@ -938,15 +919,15 @@ $("startInterpreter").onclick = () => busy && peer ? confirmDisconnect() : start
 $("startIntegrated").onclick = () => busy && peer ? confirmDisconnect() : startIntegrated();
 $("clearSubtitles").onclick = () => {
   if (role !== "interpreter" || sessionMode !== "integrated") return;
-  speechTest.clear();
-  const revision = speechTest.snapshot().revision;
+  speech.clear();
+  const revision = speech.snapshot().revision;
   sendSubtitlePacket({type:"subtitle-clear",revision});
   log("Sottotitoli cancellati.");
 };
 $("suspendSubtitles").onclick = () => {
   if (role !== "interpreter" || sessionMode !== "integrated") return;
   subtitleTransmissionSuspended = !subtitleTransmissionSuspended;
-  speechTest.setPublishing(!subtitleTransmissionSuspended);
+  speech.setPublishing(!subtitleTransmissionSuspended);
   updateSubtitleTransmissionButton();
   sendSubtitleState();
   log(subtitleTransmissionSuspended
@@ -959,14 +940,9 @@ $("changeSharing").onclick = changeSharing;
 $("stopSharing").onclick = stopSharing;
 // The primary connection buttons handle confirmed disconnection.
 $("refreshDevice").onclick = () => refreshDevices(true);
-$("clearLog").onclick = () => { $("log").replaceChildren(); interimLogEntry = null; };
+$("clearLog").onclick = sessionLog.clear;
 $("copyLog").onclick = async () => {
-  const content = [...$("log").querySelectorAll(".log-entry")].map(entry => {
-    const time = entry.querySelector(".time")?.textContent || "";
-    const message = entry.querySelector(".message")?.textContent || "";
-    const detail = entry.querySelector(".detail")?.textContent || "";
-    return time + " " + message + (detail ? "\n    " + detail : "");
-  }).join("\n");
+  const content = sessionLog.text();
   if (!content) return;
   try {
     if (!navigator.clipboard?.writeText) throw new Error("Clipboard API unavailable");
@@ -994,21 +970,15 @@ $("pinInput").addEventListener("input", e => e.target.value = e.target.value.rep
 // Allow changing the room microphone without disconnecting the interpreter.
 async function chooseRoomInput(deviceId) {
   if (role !== "room" || !media?.peerConnection || !localStream) return;
-  const sender = media.peerConnection.getSenders().find(s => s.track?.kind === "audio");
+  const activeMedia = media;
+  const activeStream = localStream;
+  const sender = activeMedia.peerConnection.getSenders().find(s => s.track?.kind === "audio");
   if (!sender) throw new Error("Non è disponibile un canale audio attivo.");
-  const replacement = await navigator.mediaDevices.getUserMedia({
-    audio: deviceId ? { deviceId: { exact: deviceId } } : true, video: false
+  const track = await replaceMicrophoneTrack({
+    stream:activeStream, sender, deviceId,
+    isCurrent:() => media === activeMedia && localStream === activeStream
   });
-  try {
-    await sender.replaceTrack(replacement.getAudioTracks()[0]);
-  } catch(error) {
-    replacement.getTracks().forEach(t=>t.stop());
-    throw error;
-  }
-  const old = localStream;
-  localStream = replacement;
-  old.getTracks().forEach(t=>t.stop());
-  log("Ingresso audio della Sala modificato.", replacement.getAudioTracks()[0]?.label || "Predefinito");
+  if (track) log("Ingresso audio della Sala modificato.", track.label || "Predefinito");
 }
 $("deviceSelect").onchange = async () => {
   const select = $("deviceSelect");
@@ -1036,12 +1006,16 @@ try {
     setSignaling: cfg => { signaling=cfg; },
     setPreferences: prefs => {
       preferences = prefs;
-      speechTest.setMicrophoneId(prefs.interpreter.microphoneId || "");
+      speech.setMicrophoneId(prefs.interpreter.microphoneId || "");
       projectionWindow.applyPreference(prefs).catch(e => failure("Non riesco ad applicare le preferenze della proiezione.", e));
     },
-    chooseDevice: id => { $("deviceSelect").value=id; if(role==="interpreter")chooseAudioSink(id); },
-    setInterpreterMicrophone: id => speechTest.setMicrophoneId(id),
-    isKrokoActive: () => speechTest.active,
+    chooseDevice: async id => {
+      if (role === "room") await chooseRoomInput(id);
+      else if (role === "interpreter") await chooseAudioSink(id);
+      $("deviceSelect").value = id;
+    },
+    setInterpreterMicrophone: id => speech.setMicrophoneId(id),
+    isKrokoActive: () => speech.active,
     refreshDevices,
     log,
   });

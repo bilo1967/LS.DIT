@@ -99,12 +99,12 @@ label{font-size:12px;font-weight:600;color:#516479}h1{font-size:24px;margin:0 0 
 .projection-options{display:flex;align-items:center;gap:6px;font-size:12px;line-height:1.3}
 #hideProjectionTitlebar,#projectionAlwaysOnTop{min-height:0;width:14px;height:14px;margin:0;padding:0;flex:none}
 
-/* The same compact SA.DIT mark is shown on the splash and both role screens. */
+/* The same compact LS.DIT mark is shown on the splash and both role screens. */
 .brand-logo{width:38px;height:38px;object-fit:contain;flex:none;display:block}
 
 /* Isolated interpreter microphone/Web Speech feasibility test. */
-.speech-test{display:flex;align-items:center;gap:10px;margin-top:7px}
-.speech-test button{flex:none;padding:6px 10px}
+.speech-controls{display:flex;align-items:center;gap:10px;margin-top:7px}
+.speech-controls button{flex:none;padding:6px 10px}
 #speechTestStatus{font-size:11px;color:#60788c;min-width:0;overflow-wrap:anywhere}
 .speech-interim{min-height:0;font-size:12px;color:#546c7f;font-style:italic;overflow-wrap:anywhere}
 .speech-interim:empty{display:none}
@@ -131,7 +131,7 @@ label{font-size:12px;font-weight:600;color:#516479}h1{font-size:24px;margin:0 0 
 #voiceCommandsDialog .dialog-footer{flex:none;min-height:64px;padding:9px 16px;border-top:1px solid #d9e5ed}
 
 /* Compact recognition mode; transcript is shown only in the event log. */
-.speech-test{margin-top:6px}
+.speech-controls{margin-top:6px}
 .log-entry{line-height:1.12;padding-top:1px;padding-bottom:1px}
 
 /* Fieldset action shares the top border with its legend, as in the ICE section. */

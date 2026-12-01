@@ -1,0 +1,11 @@
+# Generated build files and bindings.
+/dist/
+/frontend/bindings/
+*.syso
+
+# Portable runtime and user data must stay outside the source repository.
+/kroko-pro/
+/config/
+/models/
+/logs/
+/debug/

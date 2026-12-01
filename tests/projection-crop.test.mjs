@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { videoLayout, dragSelection, normalizedCrop } from '../frontend/crop-geometry.mjs';
 
+const asModule = source => "data:text/javascript;base64," + Buffer.from(source).toString("base64");
+
 // The pure geometry must agree with the visible image, including letterboxing.
 test('letterboxing is excluded from the selected source coordinates', () => {
   const frame = videoLayout(1920, 1080, 960, 240);
@@ -57,10 +59,12 @@ async function setupUI(callOverride) {
     calls.push([name, ...args]);
     if (callOverride) await callOverride(name, ...args);
   };
+  const backend = asModule((await readFile(new URL('../frontend/backend.js', import.meta.url), 'utf8'))
+    .replace('import { Call } from "/wails/runtime.js";', 'const Call = { ByName: (...args) => globalThis.__cropNativeCall(...args) };'));
   const source = (await readFile(new URL('../frontend/projection-crop.js', import.meta.url), 'utf8'))
-    .replace('import { Call } from "/wails/runtime.js";', 'const Call = { ByName: (...args) => globalThis.__cropNativeCall(...args) };')
+    .replace('"./backend.js"', JSON.stringify(backend))
     .replace('"./crop-geometry.mjs"', JSON.stringify(new URL('../frontend/crop-geometry.mjs', import.meta.url).href));
-  const { initProjectionCrop } = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
+  const { initProjectionCrop } = await import(asModule(source));
   const controller = initProjectionCrop(video);
   const event = (x, y) => ({ clientX: x, clientY: y, pointerId: 1, button: 0, preventDefault() {} });
   const drag = (x1, y1, x2, y2) => {
@@ -84,7 +88,7 @@ test('selection can be redrawn, cancelled, confirmed and restored', async () => 
   e.cropButton.click();
   drag(96, 54, 480, 270);
   await e.cropOK.click();
-  assert.deepEqual(calls[0], ['main.ProjectionService.ApplyCrop', 384, 216, 960, 540]);
+  assert.deepEqual(calls[0], ['github.com/bilo1967/LS.DIT/internal/desktop.ProjectionService.ApplyCrop', 384, 216, 960, 540]);
   assert.equal(e.restoreButton.hidden, false);
   assert.equal(e.cropButton.hidden, true);
   stage.clientWidth = 384; stage.clientHeight = 216;
@@ -92,7 +96,7 @@ test('selection can be redrawn, cancelled, confirmed and restored', async () => 
   assert.equal(video.style.left, '-96px');
   assert.equal(video.style.top, '-54px');
   await e.restoreButton.click();
-  assert.equal(calls[1][0], 'main.ProjectionService.Restore');
+  assert.equal(calls[1][0], 'github.com/bilo1967/LS.DIT/internal/desktop.ProjectionService.Restore');
   assert.equal(e.cropButton.hidden, false);
 });
 
@@ -109,7 +113,7 @@ test('a session reset cannot reapply an in-flight crop', async () => {
   unblock();
   await applying;
   await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(calls.map(call => call[0]), ['main.ProjectionService.ApplyCrop', 'main.ProjectionService.Restore']);
+  assert.deepEqual(calls.map(call => call[0]), ['github.com/bilo1967/LS.DIT/internal/desktop.ProjectionService.ApplyCrop', 'github.com/bilo1967/LS.DIT/internal/desktop.ProjectionService.Restore']);
   assert.equal(e.restoreButton.hidden, true);
   assert.equal(e.cropButton.hidden, false);
 });

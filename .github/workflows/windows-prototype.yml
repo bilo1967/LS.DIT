@@ -1,15 +1,13 @@
-name: Windows prototype
+name: Windows
 
 on:
   workflow_dispatch:
   push:
     branches:
-      - prototype/media-validation
-      - experiment/kroko-native
-      - experiment/kroko-64l
       - main
     paths:
       - "*.go"
+      - "internal/**"
       - "go.mod"
       - "go.sum"
       - "frontend/**"
@@ -19,6 +17,9 @@ on:
       - "models/**"
       - "portable/**"
       - ".github/workflows/windows-prototype.yml"
+
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
@@ -31,14 +32,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Test projection controls
-        run: node --test tests/projection-crop.test.mjs tests/projection-window.test.mjs tests/speech-test.test.mjs tests/voice-format.test.mjs tests/kroko-speech.test.mjs tests/kroko-assembler.test.mjs
+      - name: Test frontend
+        run: node --test
       - uses: actions/setup-go@v5
         with:
           go-version: "1.26.x"
-      - name: Resolve Go dependencies
+      - name: Check Go formatting
         shell: pwsh
-        run: go mod tidy
+        run: |
+          $files = @(git ls-files '*.go')
+          $unformatted = @(gofmt -l $files)
+          if ($LASTEXITCODE -ne 0) { throw 'gofmt failed' }
+          if ($unformatted.Count -gt 0) { throw "Run gofmt on: $($unformatted -join ', ')" }
+      - name: Verify Go dependencies
+        shell: pwsh
+        run: |
+          go mod tidy
+          if ($LASTEXITCODE -ne 0) { throw 'Go dependency resolution failed' }
+          git diff --exit-code -- go.mod go.sum
+          if ($LASTEXITCODE -ne 0) { throw 'Run go mod tidy and commit the dependency files' }
+          go mod verify
+          if ($LASTEXITCODE -ne 0) { throw 'Go dependency verification failed' }
       - name: Install Wails CLI and generate named bindings
         shell: pwsh
         run: |
@@ -61,7 +75,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Wails binding generation failed' }
       - name: Run Go tests
         shell: pwsh
-        run: go test ./...
+        run: |
+          go test ./...
+          if ($LASTEXITCODE -ne 0) { throw 'Go tests failed' }
+          go test -race ./internal/kroko ./internal/portable
+          if ($LASTEXITCODE -ne 0) { throw 'Go race checks failed' }
+          go vet ./...
+          if ($LASTEXITCODE -ne 0) { throw 'Go vet failed' }
       - name: Generate Windows icon resources
         shell: pwsh
         run: |
@@ -76,33 +96,39 @@ jobs:
           }
           $resource | ConvertTo-Json -Depth 20 | Set-Content winres/winres.json -Encoding UTF8
           go install github.com/tc-hib/go-winres@v0.3.3
+          if ($LASTEXITCODE -ne 0) { throw 'Windows resource tool installation failed' }
           & "$(go env GOPATH)\bin\go-winres.exe" make --arch amd64
+          if ($LASTEXITCODE -ne 0) { throw 'Windows resource generation failed' }
           if (!(Test-Path "rsrc_windows_amd64.syso")) { throw "Windows icon resource not generated" }
       - name: Build Windows desktop executable
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
           go build -tags production -trimpath -ldflags="-s -w -H=windowsgui -X main.buildNumber=${{ github.run_number }}" -o dist/LS.DIT.exe .
-      - name: Download reusable Kroko Pro Windows runtime
-        if: github.ref_name == 'main' || github.ref_name == 'experiment/kroko-64l'
+          if ($LASTEXITCODE -ne 0) { throw 'Windows build failed' }
+          $metadata = (Get-Item dist/LS.DIT.exe).VersionInfo
+          if ($metadata.FileVersion -ne "2.0.${{ github.run_number }}.0") { throw 'Windows file version mismatch' }
+          if ($metadata.ProductVersion -ne $metadata.FileVersion) { throw 'Windows product version mismatch' }
+          if ($metadata.CompanyName -ne 'DIT - Università di Bologna') { throw 'Windows company metadata mismatch' }
+          if ($metadata.LegalCopyright -notmatch 'Gabriele Carioli') { throw 'Windows copyright metadata missing' }
+      - name: Download shared Kroko Windows runtime
         shell: pwsh
         run: |
-          # Require the loopback-only runtime, never the old LAN-facing executable.
+          # The pinned runtime serves both Community and Pro on loopback only.
           $base = 'https://github.com/bilo1967/LS.DIT/releases/download/kroko-pro-runtime-1.12.9-windows-x64-loopback'
           $archive = 'Kroko-Pro-Windows-runtime-1.12.9-loopback.tar.gz'
-          # The matching runtime is built by a separate workflow and may still
-          # be publishing when this application build reaches the packaging step.
+          # Retry transient download failures; the runtime release is built separately.
           $downloaded = $false
-          for ($i = 0; $i -lt 30; $i++) {
+          for ($i = 0; $i -lt 3; $i++) {
             try {
               Invoke-WebRequest -Uri "$base/$archive" -OutFile kroko-pro.tar.gz -ErrorAction Stop
               Invoke-WebRequest -Uri "$base/$archive.sha256" -OutFile kroko-pro.tar.gz.sha256 -ErrorAction Stop
               $downloaded = $true
               break
             } catch {
-              if ($i -eq 29) { throw "Loopback-only Kroko Pro runtime release not available: $_" }
-              Write-Host 'Loopback Kroko runtime not published yet; retrying...'
-              Start-Sleep -Seconds 15
+              if ($i -eq 2) { throw "Loopback-only Kroko Pro runtime release not available: $_" }
+              Write-Host 'Kroko runtime download failed; retrying...'
+              Start-Sleep -Seconds 5
             }
           }
           if (!$downloaded) { throw 'Kroko Pro loopback runtime unavailable' }
@@ -111,20 +137,22 @@ jobs:
           if ($actual -ne $expected) { throw 'Kroko Pro runtime checksum mismatch' }
           New-Item -ItemType Directory -Force dist/kroko-pro | Out-Null
           tar -xzf kroko-pro.tar.gz -C dist/kroko-pro
-          if (!(Test-Path 'dist/kroko-pro/kroko-onnx-online-websocket-server.exe')) { throw 'Pro executable missing' }
-          if (!(Test-Path 'dist/kroko-pro/libssl-3-x64.dll')) { throw 'Pro OpenSSL DLL missing' }
+          if ($LASTEXITCODE -ne 0) { throw 'Kroko runtime extraction failed' }
+          if (!(Test-Path 'dist/kroko-pro/kroko-onnx-online-websocket-server.exe')) { throw 'Kroko executable missing' }
+          if (!(Test-Path 'dist/kroko-pro/libssl-3-x64.dll')) { throw 'Kroko OpenSSL DLL missing' }
+          if (!(Test-Path 'dist/kroko-pro/onnxruntime.dll')) { throw 'ONNX runtime DLL missing' }
       - name: Assemble portable package
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist/licenses | Out-Null
           Copy-Item licenses/KROKO-ATTRIBUTION.txt dist/licenses/
           Copy-Item portable/README.txt dist/README.txt
-          Copy-Item portable/CHANGES.txt dist/CHANGES.txt
+          Copy-Item TODO.txt dist/TODO.txt
           if (!(Test-Path dist/README.txt)) { throw 'Portable README missing' }
       - name: Upload portable executable
         uses: actions/upload-artifact@v4
         with:
-          name: LS.DIT-Kroko-Windows-amd64-prototype
+          name: LS.DIT-Windows-amd64
           path: dist/
           if-no-files-found: error
           retention-days: 14

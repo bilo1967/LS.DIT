@@ -1,67 +1,85 @@
-# Test della versione con PIN — LS.DIT
+# Verifica di LS.DIT
 
-## Build
+## Test automatici e build
 
-Apri **Actions → Windows prototype** e scarica `LS.DIT-Windows-amd64-prototype` dall'ultima esecuzione **riuscita**. Estrai e avvia `LS.DIT.exe` su Windows 11.
+La piattaforma di riferimento è Windows x64 con WebView2. Per compilare servono Go 1.26 e Wails 3.1.0; i test JavaScript richiedono Node.js (la CI usa Node 22).
 
-## Due istanze sullo stesso PC
+Dalla root del repository, in PowerShell:
 
-1. Avvia due copie dell'eseguibile. Scegli **Interprete** nella prima e **Sala** nella seconda.
-2. In **Interprete** premi **Condividi finestra e ottieni PIN** e seleziona una finestra diversa da LS.DIT.
-3. In **Sala** scegli il microfono e inserisci il PIN. Premi **Connettiti**.
-4. Verifica che la chat funzioni in entrambe le direzioni.
-5. Verifica che la finestra di proiezione si apra **separatamente**, mostri il contenuto condiviso e sia ridimensionabile.
-6. Verifica che l'interprete riceva l'audio. Sullo stesso PC sono consigliate cuffie per evitare feedback.
-7. Verifica che la dialog Setup conservi le impostazioni e che la barra di stato e il log mostrino problemi leggibili.
+```powershell
+go mod tidy
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
+& "$(go env GOPATH)\bin\wails3.exe" generate bindings -names
+node --test
+go test ./...
+go vet ./...
+go install github.com/tc-hib/go-winres@v0.3.3
+& "$(go env GOPATH)\bin\go-winres.exe" make --arch amd64
+New-Item -ItemType Directory -Force dist | Out-Null
+go build -tags production -trimpath -ldflags="-s -w -H=windowsgui" -o dist/LS.DIT.exe .
+```
 
-## Due PC
+La generazione delle risorse usa `winres/winres.json` e le icone nelle diverse risoluzioni presenti in `winres/`. Per eseguire il riconoscimento occorre anche il runtime nella cartella `dist/kroko-pro/`: il [workflow Windows](.github/workflows/windows-prototype.yml) ne gestisce download, verifica SHA-256 e inclusione nel pacchetto. Scaricare l'artefatto **LS.DIT-Windows-amd64** da una sua esecuzione riuscita è il percorso completo per ottenere la distribuzione portatile.
 
-Ripeti su due macchine, ciascuna con una sola istanza. La configurazione PeerJS/STUN deve essere compatibile su entrambi. Per reti con NAT/firewall restrittivi configura un server TURN.
+| Area | Verifica automatica |
+| --- | --- |
+| `internal/desktop/` | Configurazione, comandi vocali e diagnostica |
+| `internal/kroko/` | Configurazione del motore, modelli, downloader e protocollo audio |
+| `internal/portable/` | Percorsi portatili e lettura/scrittura dei file |
+| `tests/` | Assemblaggio sottotitoli, log, ciclo del riconoscitore, comandi vocali e proiezione |
 
-## Limiti della versione sperimentale
+I test senza dispositivi non dimostrano il funzionamento di microfoni, WebView2, runtime nativo e reti reali. Lo smoke test Kroko è facoltativo e usa un pacchetto portatile preparato:
 
-- Il PIN di sei cifre identifica direttamente un peer e non è una credenziale sicura.
-- La connessione si appoggia a PeerJS. L'uso del server pubblico può essere limitato dalla sua disponibilità.
-- Per cambiare microfono durante la sessione occorre disconnettersi.
-- Non sono ancora previsti registrazione, sottotitoli testuali, chat persistente o ripristino automatico.
-- Anche una build riuscita non dimostra che i due flussi WebRTC funzionino su tutti i PC: servono test reali.
+```powershell
+$env:LSDIT_KROKO_SMOKE = 'C:\percorso\LS.DIT'
+go test ./internal/kroko -run TestCommunityRuntime -v
+Remove-Item Env:LSDIT_KROKO_SMOKE
+```
 
-## Segnalazione problemi
+Richiede Windows, il runtime e il modello Community; può scaricare il modello se assente. Controlla l'avvio senza chiave e lo scambio audio/terminazione, senza verificare la qualità della trascrizione parlata.
 
-Riporta il risultato di questi test: apertura dell'app, scelta ruolo, acquisizione finestra, PIN, chat, audio, finestra di proiezione, eventuali messaggi di errore nel log e versione del sistema operativo.
+## Sessione su due postazioni
 
-## Regressioni: proiezione e riconnessione
+Usare due PC oppure due cartelle distinte sullo stesso PC, così configurazioni e diagnostica restano separate. Sullo stesso PC utilizzare cuffie per evitare feedback.
 
-1. Connettiti come Interprete e Sala. Nella Sala verifica la riga di log **Video dell'interprete ricevuto** e poi **La finestra di proiezione ha accettato il collegamento video** / **Proiezione attiva**. Il video deve essere visibile nella finestra separata.
-2. Riduci a icona la finestra principale della Sala. La proiezione deve rimanere aperta e utilizzabile, senza bloccare l'interfaccia principale.
-3. A sessione attiva, apri la select degli ingressi della Sala e cambia microfono. L'interprete deve continuare a sentire il nuovo ingresso; la chat non deve scollegarsi.
-4. Premi **Disconnettiti** e conferma, poi avvia una nuova sessione (nuovo PIN dell'Interprete). Verifica che la chat torni utilizzabile in entrambi i sensi e che audio e proiezione riprendano.
-5. Disconnetti prima un lato, poi ripeti invertendo i ruoli. Verifica che nessun vecchio canale PeerJS impedisca il successivo collegamento.
+1. Estrarre il pacchetto e avviare le due istanze. Scegliere **Interprete** e **Sala**.
+2. Nel Setup dell'Interprete selezionare cuffie e microfono; nella Sala scegliere l'ingresso audio.
+3. Ripetere il collegamento prima in modalità integrata, poi esterna. Il PIN deve collegare la Sala all'Interprete corretto.
+4. Verificare la chat in entrambe le direzioni e l'audio **Sala → Interprete** contemporaneamente ai sottotitoli o al video **Interprete → Sala**.
+5. Cambiare cuffie e ingresso della Sala durante la sessione; verificare la continuità del collegamento.
+6. Disconnettere prima un lato e poi l'altro, ripetendo il collegamento con un nuovo PIN. Chat, audio e proiezione devono ripartire.
+7. Provare PIN inesistente, permesso microfono negato, annullamento della scelta finestra e dispositivo scollegato: l'errore deve essere comprensibile e consentire un nuovo tentativo.
 
-La proiezione usa ora il bus eventi Wails per negoziare un secondo collegamento WebRTC **locale**. I messaggi tecnici nel log distinguono ricezione remota del video, negoziazione e riproduzione nella finestra separata. La build CI verifica compilazione e test Go, non il comportamento dei dispositivi su Windows.
+Ripetere su reti differenti e, dove necessario, con TURN. Il PIN è un identificatore di abbinamento: queste prove non costituiscono una verifica dell'autenticazione.
 
-## Log e qualità video
+## Riconoscimento integrato e log
 
-Il registro mostra soltanto gli eventi utili all'utente. Le righe di diagnostica WebRTC sono nascoste nell'interfaccia ma incluse integralmente premendo **Copia**. **Pulisci** elimina entrambe le categorie.
+1. Senza chiave Pro, provare Community 64-L e 128-L. Al primo avvio verificare download, messaggio di disponibilità e attivazione del microfono; al successivo, il modello deve essere riutilizzato dalla cache.
+2. Se si dispone di una chiave Pro valida, ripetere con Pro 32-L. Una chiave mancante o non valida deve produrre un errore comprensibile.
+3. Pronunciare alcune frasi, poi comandi vocali, inclusi `punto fermo`, `a capo`, `virgolette apri` e `virgolette chiudi`. Provare un comando diviso da una breve pausa: la Sala deve ricevere anche la correzione del testo già mostrato.
+4. Controllare che il registro mostri solo il segmento aggiunto o la correzione interessata, senza ristampare l'intera trascrizione. Il provvisorio deve aggiornare una sola riga e sparire alla finalizzazione.
+5. Interrompere e riprendere il riconoscimento, poi cambiare microfono. Non devono comparire risultati o errori appartenenti a uno stream già chiuso.
+6. Durante **Sospendi invio**, pronunciare una frase; dopo **Riprendi invio**, pronunciarne un'altra. La frase sospesa deve restare esclusa dai sottotitoli della Sala.
+7. Premere **Pulisci sottotitoli**: il testo della Sala deve svuotarsi; quello successivo deve apparire senza riaprire la sessione.
+8. Provare **Copia** e **Pulisci** del registro. Con `logs/` e `debug/` assenti non devono essere creati file di log. Con le cartelle presenti controllare i file descritti in [configuration.md](docs/configuration.md).
 
-L'anteprima video di prova nella Sala è stata rimossa. I dati tecnici di risoluzione e frame ricevuti restano nel log completo.
+Per i problemi di trascrizione confrontare i segmenti grezzi in `debug/kroko-final-segments.txt` con gli eventi `asr-final` e `outgoing` del JSONL. Gli snapshot `outgoing` sono cumulativi per protocollo: la loro dimensione non indica una duplicazione nel registro visibile.
 
-La cattura dell'Interprete è configurata a **15 fps**, con priorità alla leggibilità del testo; si tenta di evitare la riduzione automatica della risoluzione dei flussi WebRTC, con bitrate massimo impostato a 6 Mbit/s. Il bitrate è un limite superiore, non una garanzia. Per verificare la qualità, osservare i frame e la risoluzione nelle righe diagnostiche copiate.
+## Proiezione
 
-Il layout principale utilizza due colonne in proporzione **60/40**, a favore dei controlli e del registro.
+| Prova | Risultato atteso |
+| --- | --- |
+| Minimizzare la finestra principale | Proiezione utilizzabile e collegamento attivo |
+| Mostra/Nascondi e X della proiezione | Stessa finestra riutilizzata, testo/video e selezione conservati |
+| Chiudere l'applicazione principale | Chiusura anche della proiezione e arresto delle acquisizioni |
+| Testo, comandi di a capo e cambio dimensione carattere | Formattazione conservata e ultime righe visibili |
+| Tema chiaro/scuro e trasparenza 0/50/100% | Sfondo testuale aggiornato; proiezione video invariata |
+| Nascondere la barra titolo e trascinare la maniglia | Finestra spostabile e ridimensionabile |
+| Sottotitoli in primo piano | Livello della finestra coerente con la selezione |
+| Riavviare l'app dopo spostamento/ridimensionamento | Geometria e preferenze salvate ripristinate |
 
-## Ritaglio della proiezione
+In modalità esterna, verificare leggibilità, bande nere e ridimensionamento. Provare **Crop** trascinando in entrambe le direzioni, conferma con **OK/Invio**, annullamento con **Cancel/Esc** e **Restore**. Il ritaglio deve seguire l'immagine anche dopo il ridimensionamento; una nuova sessione deve ripartire dall'immagine intera. Provare **Cambia condivisione** e **Interrompi** senza perdere chat e audio.
 
-Passa il mouse sulla proiezione e premi **Crop**. Trascina un rettangolo sul video; puoi ridisegnarlo finché non premi **OK** (o Invio). La conferma mostra soltanto quell'area e riduce la finestra. **Cancel** (o Esc) annulla il tentativo. **Restore** ripristina immagine intera e dimensioni precedenti. Il ritaglio è locale: non modifica la cattura inviata dall'Interprete.
+## Segnalazione di un problema
 
-Verifica la selezione anche con bande nere, trascinando in entrambe le direzioni e ridimensionando la finestra dopo la conferma. Una nuova sessione riparte dall'immagine completa.
-
-Chiudendo la finestra principale, anche la proiezione deve chiudersi. Riducendo a icona la principale, la proiezione deve rimanere utilizzabile. Chiudere la sola proiezione deve lasciare aperta l'applicazione.
-
-## Barra titolo e visibilità della proiezione
-
-Nella Sala, **Mostra/Nascondi finestra di proiezione** alterna la visibilità della stessa finestra: crop, dimensioni, posizione e video devono restare invariati. La X di sistema nasconde la proiezione; non interrompe la sessione.
-
-**Nascondi barra titolo finestra di proiezione** cambia immediatamente la cornice nativa e conserva la preferenza per gli avvii successivi. Senza barra titolo, passa il mouse sulla proiezione e trascina l'icona con le quattro frecce per spostarla. I bordi restano ridimensionabili. Durante il crop, la maniglia di spostamento è nascosta per non interferire con la selezione.
-
-Verifica anche che chiudere l'app principale chiuda entrambe le finestre, mentre minimizzarla lasci aperta la proiezione.
+Indicare numero build, versione di Windows, ruolo, modalità, modello, sequenza riproducibile e comportamento atteso. Aggiungere il registro copiato e, se utili, i file diagnostici dopo aver rimosso informazioni riservate. Non allegare chiavi Pro o credenziali TURN.
