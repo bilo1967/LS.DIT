@@ -1037,6 +1037,7 @@ try {
     refreshDevices,
     log,
   });
+  window.__lsditSettingsReady = true;
   savePrefs = async partial => {
     await config.savePrefs(partial);
     if (partial.common) Object.assign(preferences.common,partial.common);
@@ -1044,5 +1045,6 @@ try {
     if (partial.interpreter) Object.assign(preferences.interpreter,partial.interpreter);
   };
 } catch(e) {
+  window.__lsditReportStartup?.(e);
   failure("Non riesco a leggere le impostazioni.",e);
 }
