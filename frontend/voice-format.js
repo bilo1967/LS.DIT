@@ -1,15 +1,22 @@
 // Text normalization shared by Kroko assembly and the voice-command editor.
 // Raw recognizer segments keep their token spacing until assembly is complete.
 
-// Display control characters in single-line inputs without doubling literal backslashes.
+// Encode control characters and literal backslashes for one-line editing.
+// displayReplacement and parseReplacement are inverse operations.
 export function displayReplacement(value) {
-  return String(value ?? "").replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t");
+  return String(value ?? "").replace(/\\/g, "\\\\").replace(/\n/g, "\\n")
+    .replace(/\r/g, "\\r").replace(/\t/g, "\\t");
 }
 
-// Translate explicitly typed control escapes; ordinary backslashes are unchanged.
+// Decode editor escape sequences left to right. A doubled slash is literal,
+// so a literal double slash followed by n stays backslash and the letter n.
 export function parseReplacement(value) {
-  return String(value ?? "").replace(/\\([nrt])/g, (_, symbol) =>
-    symbol === "n" ? "\n" : symbol === "r" ? "\r" : "\t");
+  return String(value ?? "").replace(/\\([\\nrt])/g, (_, symbol) => {
+    if (symbol === "\\") return "\\";
+    if (symbol === "n") return "\n";
+    if (symbol === "r") return "\r";
+    return "\t";
+  });
 }
 
 // Collapse literal runs of periods before applying spoken punctuation commands.

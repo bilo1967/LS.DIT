@@ -27,12 +27,22 @@ test("dictionary normalization preserves significant replacement whitespace", ()
   assert.throws(() => normalizeVoiceCommands(null), /Comandi vocali/);
 });
 
-test("voice-command editor displays escapes without doubling backslashes", () => {
-  assert.equal(displayReplacement("\n"), "\\n");
-  assert.equal(displayReplacement("\\"), "\\");
-  assert.equal(displayReplacement("C:\\documenti"), "C:\\documenti");
-  assert.equal(parseReplacement("\\n"), "\n");
-  assert.equal(parseReplacement("\\n\\n"), "\n\n");
+test("voice-command editor round-trips escaped controls and literal backslashes", () => {
+  const cases = [
+    ["\\n", "\n"],
+    ["\\n\\n", "\n\n"],
+    ["\\\\", "\\"],
+    ["\\\\n", "\\n"],
+    ["\\t", "\t"],
+    ["\\r", "\r"],
+  ];
+  for (const [editor, actual] of cases) {
+    assert.equal(parseReplacement(editor), actual);
+    assert.equal(displayReplacement(actual), editor);
+    assert.equal(parseReplacement(displayReplacement(actual)), actual);
+    assert.equal(JSON.parse(JSON.stringify({r:actual})).r, actual);
+  }
   assert.equal(parseReplacement("C:\\documenti"), "C:\\documenti");
-  assert.equal(displayReplacement(parseReplacement("\\n")), "\\n");
+  assert.equal(displayReplacement("C:\\documenti"), "C:\\\\documenti");
+  assert.equal(parseReplacement(displayReplacement("C:\\documenti")), "C:\\documenti");
 });
