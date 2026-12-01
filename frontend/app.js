@@ -858,7 +858,7 @@ Events.On("sadit:projection:error", event => {
     failure("Errore nella finestra di proiezione.", new Error(msg.message || "Errore sconosciuto"));
 });
 const speech = initKrokoSpeech({
-  button: $("recognitionToggle"),
+  button: $("speechTestToggle"),
   log,
   getCommands: () => voiceCommands.get(),
   onListeningChange: running => {
