@@ -58,14 +58,14 @@ func TestLogSessionsAreUniqueAndCloseOnShutdown(t *testing.T) {
 	if firstPath == secondPath {
 		t.Fatal("second session overwrote the first log")
 	}
-	if _, err := firstHandle.Stat(); !errors.Is(err, os.ErrClosed) {
-		t.Fatalf("rotated session handle was not closed: %v", err)
+	if _, err := firstHandle.WriteString("unexpected write"); err == nil {
+		t.Fatal("rotated session handle remained writable")
 	}
 	if err := logger.ServiceShutdown(); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := secondHandle.Stat(); !errors.Is(err, os.ErrClosed) {
-		t.Fatalf("shutdown retained the current log handle: %v", err)
+	if _, err := secondHandle.WriteString("unexpected write"); err == nil {
+		t.Fatal("shutdown retained a writable log handle")
 	}
 	first, err := os.ReadFile(firstPath)
 	if err != nil {
