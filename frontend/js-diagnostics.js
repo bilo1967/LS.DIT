@@ -52,15 +52,12 @@
     report("console", values.map(describe).join(" "), location.href);
   };
   // Retry pending reports once native runtime initialization has completed.
-  window.addEventListener("load", () => {
-    void flush();
-    // An unresolved native call can stall bootstrap without throwing an error.
-    if (document.getElementById("settingsForm")) {
-      setTimeout(() => {
-        if (!window.__lsditSettingsReady)
-          report("startup", "Il caricamento delle impostazioni non è stato completato.", location.href);
-      }, 10000);
-    }
-  });
+  window.addEventListener("load", () => void flush());
+  // Run independently of the load event: pending top-level module awaits can
+  // themselves prevent that event from firing.
+  setTimeout(() => {
+    if (document.getElementById("settingsForm") && !window.__lsditSettingsReady)
+      report("startup", "Il caricamento delle impostazioni non è stato completato.", location.href);
+  }, 10000);
   window.__lsditReportStartup = value => report("startup", describe(value), location.href);
 })();
