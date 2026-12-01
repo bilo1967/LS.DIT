@@ -1,181 +1,80 @@
-# LS.DIT — architettura e decisioni (branch sperimentale)
+# Architettura di LS.DIT
 
-## Stato e branch
-- **Base stabile**: `prototype/media-validation` (origine del branch sperimentale).
-- **Esperimento**: `experiment/web-speech-recognition`. Il supporto Mac rimane sospeso.
-- Stack Windows: Go 1.26 / Wails 3.1 / WebView2 / PeerJS 1.5.5.
-- Ruoli: **Interprete** (pubblica PIN), **Sala** (si collega con PIN).
-- La chat usa PeerJS DataConnection, separatamente dai flussi multimediali.
+LS.DIT è un'applicazione Go/Wails con frontend JavaScript incorporato nell'eseguibile. La stessa applicazione offre i ruoli Interprete e Sala; il riconoscimento integrato usa il server Kroko locale. La piattaforma di distribuzione è Windows x64 con WebView2.
 
-## Modalità di sottotitolazione
-1. **Riconoscimento esterno**: l'Interprete condivide una finestra mediante
-   `getDisplayMedia`; la Sala trasmette il microfono via WebRTC e riceve il video.
-   La finestra di proiezione usa il collegamento WebRTC locale esistente.
-2. **Riconoscimento integrato**: l'Interprete usa `SpeechRecognition` nella WebView2;
-   la Sala trasmette **sempre il proprio microfono all'Interprete** via WebRTC
-   (audio unidirezionale Sala → Interprete) e riceve messaggi testuali tramite
-   DataConnection per la proiezione. Nella modalità integrata non esiste un
-   flusso video: è il testo a sostituire il video.
-   La modalità viene annunciata all'apertura della connessione dati.
-   Lo stesso PIN identifica entrambe le modalità.
+## Organizzazione del repository
 
-## Protocollo testuale
-- `{type:"session-mode", mode:"external"|"integrated"}` annuncia la modalità.
-- `{type:"transcript", revision: N, final: "...", interim: "..."}` invia
-  uno snapshot cumulativo idempotente; la Sala accetta solo revisioni crescenti.
-- La proiezione locale riceve gli snapshot tramite eventi Wails, senza HTML remoto.
-- Il testo va inserito con `textContent` e visualizzato con `white-space: pre-wrap`
-  per preservare ritorni a capo ed evitare HTML non sicuro.
+| Percorso | Responsabilità |
+| --- | --- |
+| `main.go` | Punto di ingresso, risorse frontend incorporate e numero build |
+| `internal/desktop/` | Avvio Wails, servizi esposti al frontend, configurazione portatile, finestre, log e adattatore dello stream audio |
+| `internal/kroko/` | Catalogo e verifica dei modelli, download, configurazione del motore, processo locale e protocollo WebSocket |
+| `internal/portable/` | Percorsi relativi all’eseguibile e lettura/scrittura condivisa dei file di configurazione |
+| `frontend/` | Interfaccia, collegamenti PeerJS/WebRTC, acquisizione audio, sottotitoli e proiezione |
+| `tests/` | Test JavaScript eseguiti con Node |
+| `winres/` | Icone e metadati Windows |
+| `portable/` | Guida inclusa nel pacchetto |
+| `docs/` | Documentazione tecnica corrente |
+| `.github/workflows/` | Verifiche, build e preparazione del runtime e della distribuzione |
 
-## Comandi vocali
-- File indipendente `voice-commands.json`, array di oggetti `{"t":"frase","r":"sostituzione"}`.
-- I valori iniziali replicano i 22 comandi attivi nel `tagwords` di DIT.tafono
-  (`voice.ditlab.it/index.html` fornito il 26 novembre 2026).
-- Lettura: prima directory EXE, poi configurazione utente.
-  Scrittura: file già trovato; se assente, accanto all'EXE quando possibile,
-  altrimenti configurazione utente. Se il file manca vengono caricati i default.
-- La dialog è separata da Setup, scorre internamente ed espone Annulla/Salva e chiudi.
-- Post-processing basato su DIT.tafono: sostituzioni case-insensitive in ordine,
-  maiuscole dopo terminatori di frase, comando `#M`, maiuscola iniziale,
-  pulizia spazi prima della punteggiatura. I newline restano testuali.
+I test Go sono accanto al modulo che verificano. Il pacchetto `internal/kroko` non dipende da Wails: l'adattatore desktop gli fornisce lo stream e i callback diagnostici. Questo permette di verificare download e protocollo senza avviare una finestra.
 
-## Affidabilità e sicurezza
-- Dopo `onend` inatteso e `network`, ripartenza con backoff;
-  non ripartire dopo stop esplicito o errori non recuperabili.
-- Risultati parziali distinti da quelli finali; log compatto e colorato.
-- Non salvare trascrizioni in file; il DataChannel resta confinato alla sessione.
-- Interprete e Sala devono appartenere alla stessa modalità di protocollo:
-  l'evento `session-mode` decide se la Sala offre solo audio oppure audio
-  più canale video. La richiesta di autorizzazione microfono è necessaria
-  **in entrambe** le modalità.
-- Il PIN PeerJS è un identificatore temporaneo, non autenticazione forte.
-- L'overlay trasparente è previsto solo per la modalità integrata;
-  va verificato sui runtime Windows in uso.
+## Moduli frontend
 
-## Verifiche
-- Test automatici JS per post-processing, modalità e riconnessione.
-- Test Go del dizionario; build GitHub Actions sul branch sperimentale.
-- Prova manuale su due PC: verifica audio Sala → Interprete in entrambe le
-  modalità; modalità esterna invariata; modalità interna, newline,
-  avvio/arresto, ricollegamento dopo `network`, proiezione.
+`app.js` coordina ruoli, sessione PeerJS, media e collegamento alla proiezione. `backend.js` centralizza i nomi dei servizi Wails, così i moduli dell'interfaccia condividono lo stesso punto di accesso al backend. `settings.js` e `voice-commands.js` gestiscono le rispettive finestre di configurazione. `audio-devices.js` sostituisce il microfono della Sala conservando le altre tracce e libera le acquisizioni che arrivano dopo la chiusura della sessione.
 
-## Interfaccia e periferiche (novembre 2026)
-- Interprete: Setup distingue cuffie e microfono; `interpreterMicrophoneId` è salvato in `preferences.json`.
-- Riconoscimento integrato: testo provvisorio e definitivo solo nel registro; errori di rete recuperabili nascosti, non quelli irreversibili.
-- I comandi vocali restano in `voice-commands.json` accanto all'eseguibile ove scrivibile.
+`session-log.js` gestisce visualizzazione, copia, pulizia e scritture ordinate del registro. `kroko-speech.js`, `kroko-worklet.js` e `kroko-assembler.js` separano ciclo del riconoscitore, campioni audio e testo. I moduli di proiezione distinguono controlli della finestra, rendering e geometria del ritaglio.
 
-## Proiezione testuale e trasparenza
-- Nella modalità testo i controlli Crop sono nascosti; i pulsanti ± regolano il font (16–96 px).
-- La finestra nativa usa sfondo RGBA trasparente. Dopo il cambio di cornice viene
-  ripristinato esplicitamente il colore di sfondo con alpha 0; questo è un
-  tentativo di aggirare il comportamento WebView2, da confermare su Windows.
-- Non ricreare automaticamente la proiezione durante una sessione: farebbe
-  perdere la connessione video della modalità esterna.
+## Backend desktop
 
-### Nota sulla selezione del microfono e punteggiatura
-- WebView2 non ha garantito l'uso della traccia selezionata da `SpeechRecognition.start(audioTrack)` nel test pratico: la modalità integrata usa temporaneamente il microfono predefinito, senza opzione di selezione.
-- Non inserire punti né altri caratteri di punteggiatura automaticamente: conservare quelli riconosciuti da Edge e le sole sostituzioni dei comandi vocali espliciti.
-- Gli eventi di acquisizione del microfono e avvio ASR restano nel log diagnostico invisibile.
+I servizi Wails separano cinque responsabilità:
 
-## Solo testo definitivo verso la Sala
-- L'Interprete visualizza i risultati `interim` esclusivamente nel proprio log.
-- Gli eventi `transcript` contengono soltanto `{revision,final}` e sono emessi
-  dopo `isFinal` e post-processing, oppure quando si azzera la trascrizione.
-- La Sala non riceve né mostra `interim`, anche se una versione precedente del
-  protocollo eventualmente lo contenesse.
-- Nessuna punteggiatura va generata automaticamente a fine segmento.
-  Edge può produrla autonomamente; i comandi vocali espliciti possono
-  sostituire una frase come «punto fermo» con «. ».
-- Rimossa la logica che spostava punteggiatura tra righe del log: serviva
-  solo all'aspetto, ma poteva rendere poco leggibili i risultati reali.
-- La trasparenza con `SetBackgroundColour` dopo `SetFrameless` non ha risolto
-  il problema su Windows; resta una limitazione aperta da verificare con una
-  differente gestione nativa della finestra.
+- `ConfigService`: lettura e salvataggio di rete, preferenze, modello e chiave Pro.
+- `VoiceCommandsService`: dizionario delle espressioni pronunciate.
+- `ProjectionService`: ciclo della finestra indipendente, geometria, cornice e trasparenza.
+- `LogService`: file del registro per ruolo e sessione, attivi solo se esiste `logs/`.
+- `KrokoDiagnosticsService`: copia dei pacchetti testuali in uscita, attiva solo se esiste `debug/`.
 
-## 26 novembre 2026: post-processing, chiusura e proiezione
-- Riconoscimento integrato: Edge (soli risultati `isFinal`) viene ripulito
-  dal singolo punto finale automatico; segmenti vuoti o di un solo segno
-  di punteggiatura sono ignorati. Poi si applicano i comandi vocali
-  configurati (incluso «punto fermo»), poi la revisione finale.
-- La revisione rende minuscola l'iniziale della frase successiva quando la
-  precedente non finisce in punto, ? o !; negli altri casi usa maiuscola.
-  Dopo . , ; : ? ! usa un solo spazio se non segue un ritorno a capo.
-  Non aggiunge un punto finale automatico.
-- Chiudendo la finestra principale con la X viene inviato `session-end`
-  alla controparte via PeerJS, poi l'applicazione esce; i controlli remoti
-  vengono resettati e il log riporta la disconnessione. La correzione è
-  presente anche nel branch `prototype/media-validation`.
-- Trasparenza rinviata: con barra titolo visibile funziona inizialmente;
-  dopo aver attivato `Frameless` una volta, la trasparenza non si ripristina
-  finché non si riavvia l'app con l'opzione barra nascosta disattivata.
-  Ora due temi opachi (bianco su nero / nero su bianco) e font ±.
+Le configurazioni risiedono soltanto in `config/` accanto all'eseguibile. All'avvio vengono inizializzati i file mancanti; i salvataggi passano per un file temporaneo. Le modifiche alle preferenze condividono la sincronizzazione necessaria a conservare i valori aggiornati dalla finestra di proiezione. Il [riferimento della configurazione](configuration.md) descrive file e campi.
 
-### Correzione riconoscimento (26 novembre 2026)
-- Ricontrollato `voice.ditlab.it/index.html` del pacchetto originale DIT.tafono:
-  `recognition.onend` richiama immediatamente `recognition.start()` tramite il
-  toggle se il riavvio è abilitato. Nessun timer o backoff.
-- Eliminato il backoff inventato di 500 ms–15 s. `onend` riavvia subito;
-  un'eccezione sincrona di `start()` è invece segnalata senza loop serrati.
-- In aggiunta alla pulizia iniziale, dopo le sostituzioni sono scartati tutti
-  i risultati composti solo da segni di punteggiatura/simboli/spazi.
-- Quando Edge aggiunge `?`, `!` o `.` subito dopo un comando vocale esplicito
-  di punteggiatura a fine segmento, quel segno terminale automatico viene eliminato
-  prima della sostituzione, evitando la punteggiatura doppia.
+La finestra principale e quella di proiezione comunicano tramite eventi Wails con prefisso `sadit:projection:`. La proiezione viene nascosta e riutilizzata durante la sessione. La chiusura dell'applicazione notifica la controparte, salva la geometria e termina il runtime.
 
-### Correzione dei comandi vocali isolati
-- Un segmento finale costituito solo da «punto fermo» è **valido**: chiude il
-  segmento precedente anche se il post-processing restituisce solo `.`.
-- Il filtro dei risultati di sola punteggiatura esclude soltanto quelli senza
-  un comando vocale di punteggiatura effettivamente pronunciato.
-- `punto fermo?` viene ripulito del segno aggiunto da Edge **prima** delle
-  sostituzioni; il risultato è un singolo punto esplicito. Il punto viene
-  deduplicato se il testo precedente termina già con lo stesso segno.
+## Collegamento fra Interprete e Sala
 
+PeerJS gestisce signaling, chat e collegamenti WebRTC. Il PIN a sei cifre forma l'identificatore del peer dell'Interprete; la Sala riceve la modalità attraverso il canale dati prima di impostare i flussi multimediali.
 
-### Pipeline definitiva dei segmenti Edge (revisione)
-- A: su ogni risultato definitivo applicare trim; eliminare tutti i segni
-  **forti terminali** (., !, ?) anche ripetuti; scartare i segmenti
-  rimasti vuoti o costituiti soltanto da punteggiatura/simboli.
-  Non rimuovere la punteggiatura interna di Edge, che può essere corretta.
-- B: eseguire le keyword in ordine di configurazione. Le sostituzioni che
-  contengono un solo segno convenzionale (., !, ?, ,, ;, :) sono protette
-  da marcatori privati temporanei. La punteggiatura originale di Edge
-  immediatamente prima o dopo un marcatore viene scartata; i marcatori
-  adiacenti fra loro non si eliminano. Infine i marcatori diventano i
-  segni espliciti. Gli altri comandi (newline, #M, …) restano normali.
-- C: normalizzare spazi prima/dopo punteggiatura, preservare i newline
-  richiesti e correggere le iniziali dopo . ! ?. Il testo proiettato è
-  cumulativo; un comando «punto fermo» isolato può chiudere il precedente.
-- Nessuna pulizia dei segni forti dopo B: i segni pronunciati hanno priorità.
-- Questa sezione sostituisce le descrizioni precedenti del trattamento
-  del solo punto finale e della punteggiatura Edge finale conservata.
+| Canale | Modalità integrata | Modalità esterna |
+| --- | --- | --- |
+| DataConnection PeerJS | Chat, stato del riconoscimento e snapshot dei sottotitoli | Chat e controllo della sessione |
+| MediaConnection WebRTC | Audio Sala → Interprete | Audio Sala → Interprete e video Interprete → Sala |
+| Finestra di proiezione | Testo attraverso eventi Wails | Video tramite una seconda connessione WebRTC locale |
 
+Nella modalità esterna, la Sala riserva una sezione video nell'offerta WebRTC per negoziare la traccia dell'Interprete. Il collegamento locale alla proiezione usa solo signaling Wails e non richiede un secondo peer pubblico. Il cambio di finestra condivisa o di ingresso audio sostituisce la traccia del collegamento esistente.
 
-## Branch experiment/kroko-native
-- Web Speech API replaced by a local WebView2 AudioWorklet + Wails 3 binary
-  stream `kroko-audio` + sherpa-onnx-go native streaming decoder.
-- PCM mono 16 kHz signed 16-bit, chunks of 100ms, one recognizer/stream.
-- Endpoint recognized by Kroko becomes a final transcript; provisional output
-  remains local. Explicit punctuation is kept (no Edge terminal cleanup).
-- The portable Windows artifact bundles sherpa-onnx DLLs and the verified
-  Italian Community model (SHA-256 of original .data pinned in script).
-- This branch is experimental; ASR latency and packaging require real tests.
+Gli eventi e il prefisso peer `sadit-` sono identificatori di protocollo: restano coerenti sui due lati indipendentemente dal nome dei pacchetti Go.
 
-### Kroko: microfono e finalizzazione
-- Setup Interprete: selezione distinta per cuffie e microfono di acquisizione Kroko;
-  il microfono viene salvato in `interpreterMicrophoneId` e passato a
-  `getUserMedia({deviceId:{exact:...}})` quando specificato. La modifica
-  durante l'ascolto riavvia l'acquisizione preservando il testo cumulativo.
-- Endpointing sperimentale: rule1=1.5 s (prima 2.4), rule2=0.65 s (prima 1.2),
-  rule3=20 s invariato. Solo l'endpoint genera testo definitivo; il testo
-  provvisorio resta locale. Verificare frammentazione e latenza su respeaking.
+## Riconoscimento e sottotitoli
 
-### Portable configuration (Kroko experiment)
-- All JSON configuration is stored only in `<executable directory>/config/`.
-  First startup creates missing `signaling.json`, `preferences.json`,
-  `voice-commands.json`, and `kroko.json` without overwriting existing files.
-  The previous AppData fallback is deliberately removed; copy existing settings
-  manually if required.
-- Kroko endpointing is loaded from `kroko.json` at the start of every audio
-  stream, not on each frame. Timings are in seconds, positive and <= 120.
-  Current experimental defaults: rule1=1.5, rule2=0.65, rule3=20.
+`kroko-speech.js` controlla avvio, stop e microfono. `kroko-worklet.js` converte l'audio in PCM16 mono a 16 kHz e lo invia sullo stream Wails `kroko-audio`. Il backend converte i campioni in float32 per il WebSocket del server Kroko.
+
+Il loader condivide cache, download e validazione tra Community e Pro. Il server ascolta su loopback, viene avviato per la sessione di riconoscimento e riceve `--key` solo per i modelli Pro. Percorsi e controlli sono descritti in [kroko.md](kroko.md).
+
+I risultati provvisori aggiornano una sola riga locale. Ogni segmento definitivo conserva gli spazi del motore: `kroko-assembler.js` ricompone il testo grezzo e applica comandi vocali e formattazione. I comandi possono attraversare il confine fra segmenti; per questo una nuova finalizzazione può correggere anche la parte conclusiva già mostrata.
+
+Il canale dati trasmette uno **snapshot cumulativo** con revisione crescente, anziché far concatenare segmenti alla Sala:
+
+```json
+{"type":"transcript","revision":12,"final":"Testo consolidato della sessione."}
+```
+
+La Sala accetta soltanto revisioni più recenti e aggiorna la proiezione con `textContent`. I parziali non vengono proiettati. `subtitle-clear` svuota il testo senza azzerare la numerazione delle revisioni; `subtitle-state` comunica riconoscimento attivo e sospensione dell'invio. I segmenti pronunciati durante la sospensione non vengono aggiunti allo snapshot condiviso.
+
+Il registro operativo riporta aggiunte e correzioni locali. Il JSONL diagnostico conserva invece gli snapshot cumulativi esatti per confrontare ciò che è stato riconosciuto con ciò che è stato inviato.
+
+## Build e verifiche
+
+Il workflow Windows genera i binding Wails nominativi, verifica Go e JavaScript, incorpora le risorse `winres` e compila `LS.DIT.exe`. Il runtime Kroko viene costruito separatamente da un commit upstream fissato, limitato a `127.0.0.1`, poi riutilizzato dal pacchetto applicativo dopo verifica del checksum. I modelli restano download al primo uso.
+
+La versione visibile nella finestra usa il numero di esecuzione della CI; le risorse Windows contengono la stessa versione in quattro componenti, autore, compagnia e copyright.
+
+[TESTING.md](../TESTING.md) raccoglie i comandi e le prove manuali. [TODO.txt](../TODO.txt) contiene le attività aperte e i cambiamenti storici significativi.

@@ -1,7 +1,8 @@
 // Local display crop: the received stream and the interpreter's capture stay intact.
-import { Call } from "/wails/runtime.js";
+import { callService } from "./backend.js";
 import { videoLayout, dragSelection, normalizedCrop } from "./crop-geometry.mjs";
 
+// Manage crop selection and serialized native resizing for the received video.
 export function initProjectionCrop(video) {
   const stage = document.getElementById("stage");
   const overlay = document.getElementById("cropOverlay");
@@ -14,7 +15,7 @@ export function initProjectionCrop(video) {
   let revision = 0, nativeTask = Promise.resolve();
   // Serialize native resizing so a session reset cannot race an in-flight crop.
   const resize = (method, ...args) => {
-    nativeTask = nativeTask.catch(() => {}).then(() => Call.ByName("main.ProjectionService." + method, ...args));
+    nativeTask = nativeTask.catch(() => {}).then(() => callService("ProjectionService", method, ...args));
     return nativeTask;
   };
 

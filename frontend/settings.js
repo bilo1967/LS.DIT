@@ -1,15 +1,17 @@
 // Editable connection and per-PC preferences for LS.DIT.
-import { Call } from "/wails/runtime.js";
+import { callService } from "./backend.js";
 
 const $ = (id) => document.getElementById(id);
-const invoke = (method, value) =>
-  value === undefined ? Call.ByName("main.ConfigService." + method) : Call.ByName("main.ConfigService." + method, value);
+const invoke = (method, ...args) => callService("ConfigService", method, ...args);
 
 let signaling;
 let preferences;
 let kroko;
 let app;
+let preferenceWrites = Promise.resolve();
+let savingSettings = false;
 
+// Create one editable STUN/TURN row; credentials remain local to the config.
 function addICE(item = {}) {
   const row = document.createElement("div");
   row.className = "ice-row";
@@ -39,6 +41,7 @@ function addICE(item = {}) {
   $("iceRows").append(row);
 }
 
+// Read the ordered ICE rows for backend validation.
 function selectedICE() {
   return [...$("iceRows").children].map(row => {
     const result = {};
@@ -47,16 +50,24 @@ function selectedICE() {
   });
 }
 
-async function savePrefs(partial) {
-  preferences = {
-    ...preferences,
-    common:{...preferences.common,...partial.common},
-    interpreter:{...preferences.interpreter,...partial.interpreter},
-    room:{...preferences.room,...partial.room}
-  };
-  await invoke("SavePreferences", preferences);
+// Merge against the latest committed values and serialize native writes. Failed
+// saves leave the shared preference object unchanged for the main window.
+function savePrefs(partial) {
+  const task = preferenceWrites.catch(() => {}).then(async () => {
+    const next = {
+      ...preferences,
+      common:{...preferences.common,...partial.common},
+      interpreter:{...preferences.interpreter,...partial.interpreter},
+      room:{...preferences.room,...partial.room}
+    };
+    await invoke("SavePreferences", next);
+    Object.assign(preferences, next);
+  });
+  preferenceWrites = task;
+  return task;
 }
 
+// Populate the dialog from saved values and the current application role.
 async function showSettings() {
   $("peerHost").value = signaling.host;
   $("peerPort").value = signaling.port;
@@ -73,19 +84,23 @@ async function showSettings() {
   $("settingsDialog").showModal();
 }
 
+// Only licensed models need a key; an empty field preserves the stored key.
 function updateProKeyVisibility() {
   const visible = $("settingsKrokoModel").value === "pro32";
   $("settingsProKeyRow").hidden = !visible;
 }
 
+// Inline icons keep the device labels independent of external image requests.
 function microphoneIcon() {
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg>';
 }
 
+// Match the output-device label to the microphone icon's visual size.
 function headphonesIcon() {
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="13" width="4" height="8" rx="2"/><rect x="17" y="13" width="4" height="8" rx="2"/></svg>';
 }
 
+// Refresh playback/capture choices while preserving still available devices.
 async function updateDeviceOptions() {
   const interpreter = app.getRole() === "interpreter";
   $("settingsAudioLegend").textContent = interpreter ? "Dispositivi audio" : "Dispositivo audio";
@@ -100,7 +115,7 @@ async function updateDeviceOptions() {
   $("settingsMicrophoneLabel").innerHTML = microphoneIcon() + "Microfono";
   if (interpreter) {
     const microphone = $("settingsMicrophone");
-    const selected = microphone.value || preferences.interpreter.microphoneId || "";
+    const selected = preferences.interpreter.microphoneId || "";
     let inputs = await navigator.mediaDevices.enumerateDevices();
     if (inputs.filter(d=>d.kind==="audioinput"&&d.deviceId&&d.deviceId!=="default").length === 0) {
       try {
@@ -116,8 +131,12 @@ async function updateDeviceOptions() {
   }
 }
 
+// Persist dialog values and apply device changes to the current session.
 async function saveDialog(event) {
   event.preventDefault();
+  if (savingSettings) return;
+  savingSettings = true;
+  $("settingsError").textContent = "";
   try {
     const next = {
       host: $("peerHost").value.trim(),
@@ -129,7 +148,9 @@ async function saveDialog(event) {
     await invoke("SaveSignaling", next);
     signaling = next;
     app.setSignaling(signaling);
+    const role = app.getRole();
     const chosenDevice = $("settingsDevice").value;
+    const previousDevice = (role === "room" ? preferences.room.inputDeviceId : preferences.interpreter.outputDeviceId) || "";
     const oldMicrophone = preferences.interpreter.microphoneId || "";
     const chosenMicrophone = $("settingsMicrophone").value;
     const previousModel = kroko.model || "64";
@@ -140,22 +161,44 @@ async function saveDialog(event) {
       await invoke("SaveKroko", {...kroko,model:chosenModel});
       kroko.model=chosenModel;
     }
-    await savePrefs(app.getRole() === "room"
-      ? {room:{inputDeviceId:chosenDevice}}
-      : {interpreter:{outputDeviceId:chosenDevice,microphoneId:chosenMicrophone}});
-    if (app.getRole() === "interpreter") await app.setInterpreterMicrophone(chosenMicrophone);
-    app.chooseDevice(chosenDevice);
+    // Apply first so an unavailable device never becomes the saved selection.
+    // If persistence fails, restore successfully applied devices in reverse order.
+    const restoreAudio = [];
+    try {
+      if (chosenDevice !== previousDevice) {
+        await app.chooseDevice(chosenDevice);
+        restoreAudio.push(() => app.chooseDevice(previousDevice));
+      }
+      if (role === "interpreter" && chosenMicrophone !== oldMicrophone) {
+        await app.setInterpreterMicrophone(chosenMicrophone);
+        restoreAudio.push(() => app.setInterpreterMicrophone(oldMicrophone));
+      }
+      await savePrefs(role === "room"
+        ? {room:{inputDeviceId:chosenDevice}}
+        : {interpreter:{outputDeviceId:chosenDevice,microphoneId:chosenMicrophone}});
+    } catch (error) {
+      const restoreErrors = [];
+      for (const restore of restoreAudio.reverse()) {
+        try { await restore(); } catch (failure) { restoreErrors.push(String(failure.message || failure)); }
+      }
+      if (restoreErrors.length) throw new Error(String(error.message || error) +
+        "; ripristino dei dispositivi audio non riuscito: " + restoreErrors.join("; "));
+      throw error;
+    }
     if (app.getRole() === "interpreter" && previousModel !== chosenModel && app.isKrokoActive() && oldMicrophone === chosenMicrophone)
       app.log("Per usare il modello che hai selezionato devi interrompere e riavviare il riconoscimento");
     $("settingsDialog").close();
     app.log("Impostazioni salvate. Le impostazioni di rete valgono dalla prossima connessione.");
   } catch (err) {
     $("settingsError").textContent = "Non riesco a salvare le impostazioni: " + String(err.message || err);
-  }
+  } finally { savingSettings = false; }
 }
 
+// Load portable settings before registering dialog actions.
 export async function initSettings(interfaceAPI) {
   app = interfaceAPI;
+  preferenceWrites = Promise.resolve();
+  savingSettings = false;
   signaling = await invoke("LoadSignaling");
   preferences = await invoke("LoadPreferences");
   kroko = await invoke("LoadKroko");

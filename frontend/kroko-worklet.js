@@ -1,5 +1,6 @@
 // Kroko audio capture: mono PCM16 at 16 kHz; operates off the UI thread.
 class KrokoAudioProcessor extends AudioWorkletProcessor {
+ // Keep the resampler position and a transferable 100 ms output buffer.
  constructor() {
   super();
   this.phase = 0;
@@ -7,6 +8,7 @@ class KrokoAudioProcessor extends AudioWorkletProcessor {
   this.buffer = new Int16Array(1600); // 100ms per Wails frame.
   this.used = 0;
  }
+ // Downmix and resample successive render blocks without blocking the UI.
  process(inputs) {
   const input = inputs[0];
   if (!input?.length || !input[0]?.length) return true;

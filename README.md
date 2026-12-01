@@ -1,120 +1,74 @@
-# LS.DIT
+# LS.DIT — Live Subtitles DIT
 
-**Live Subtitles — DIT** (LSDit) is a portable desktop application for remote live subtitling and respeaking.
-An interpreter/respeaker shares with a remote room, a subtitle window  with text transcribed using a traditional TTS application or a neural ASR. You may expect some hallucinations.
+LS.DIT è un'applicazione portatile per Windows per la sottotitolazione dal vivo e il respeaking a distanza. Collega due postazioni: **Interprete**, che produce i sottotitoli e ascolta l'audio dell'evento, e **Sala**, che invia l'audio e proietta i sottotitoli. La chat consente ai due operatori di comunicare durante la sessione.
 
-The room projects the captions in a separate, freely positionable window. Both operators can exchange chat messages.
+| Modalità | Dall'Interprete alla Sala | Dalla Sala all'Interprete |
+| --- | --- | --- |
+| Riconoscimento integrato | Testo definitivo riconosciuto localmente con Kroko | Audio dell'ingresso selezionato |
+| Riconoscimento esterno | Video di una finestra scelta dall'operatore | Audio dell'ingresso selezionato |
 
-**Current status:** Portable Windows app with Kroko Community 64-L/128-L and Kroko Pro 32-L plus external-window capture. Development is on `main`.
+## Avvio rapido
 
-## How it works
+1. Scarica l'artefatto **LS.DIT-Windows-amd64** dall'ultima esecuzione riuscita di [Windows](https://github.com/bilo1967/LS.DIT/actions/workflows/windows-prototype.yml). Estrai tutto in una cartella scrivibile su ciascun PC, mantenendo `LS.DIT.exe`, `kroko-pro/` e `licenses/` insieme.
+2. Avvia `LS.DIT.exe` e scegli il ruolo. È richiesto il runtime Microsoft WebView2.
+3. Nell'Interprete, apri **Setup** e scegli cuffie e microfono. Per il riconoscimento integrato scegli anche il modello Kroko.
+4. Premi **Riconoscimento voc. integrato**, quindi **Avvia riconoscimento**; oppure **Ric. vocale esterno (condividi finestra)** e seleziona la finestra dell'applicazione di sottotitolazione. La finestra da condividere deve essere aperta e non ridotta a icona.
+5. Comunica il PIN a sei cifre alla Sala. Nella Sala scegli l'ingresso audio, inserisci il PIN e premi **Connettiti**.
+6. Verifica audio, chat e proiezione. Per terminare, premi **Disconnettiti** e conferma.
 
-Integrated mode supports Kroko Community 64-L (default), Community 128-L, and Pro 32-L (licensed). All three use a single verified `.data` model loader and the official local Kroko WebSocket server on 127.0.0.1. Only the Pro model requires a local activation key.
+La Sala può cambiare ingresso audio durante la sessione. L'Interprete può cambiare cuffie e, in modalità esterna, sostituire o interrompere la finestra condivisa mantenendo il collegamento. In modalità integrata, cambiare microfono riavvia il riconoscitore conservando i sottotitoli; cambiare modello ha effetto al successivo avvio del riconoscimento.
 
-At startup, choose one of two roles:
+## Riconoscimento integrato
 
-- **Interprete (respeaker):** captures and transmits a chosen application window, receives the room's audio on a selected playback device, and generates the six-digit connection PIN.
-- **Sala (room):** enters the interpreter's PIN, sends audio from a selected input (for example, a room audio mixer), and projects the incoming video in a separate window.
+Il Setup propone i modelli italiani **Community 64-L** (predefinito), **Community 128-L** e **Pro 32-L**. Tutti usano lo stesso loader dei file `.data` e lo stesso server Kroko locale, limitato a `127.0.0.1`. Solo Pro richiede una chiave, inserita nel Setup e conservata in `config/kroko-pro.key`.
 
-Audio travels **Sala → Interprete**; shared-window video travels **Interprete → Sala**. Text chat works in both directions.
+I pesi non sono inclusi nel pacchetto: il modello selezionato viene scaricato e verificato al primo utilizzo, poi conservato in `models/`. L'inferenza usa il microfono dell'Interprete e avviene sul PC. Il server viene avviato con il riconoscimento e arrestato al termine. Dettagli su modelli, cache e runtime: [Kroko](docs/kroko.md).
 
-The desktop UI has a fixed-height, landscape layout: 60% for connection controls, device selection, status and logs; 40% for chat. The visible log contains essential messages; **Copia** copies the full log, including hidden WebRTC diagnostics. Each role has its own interface and device selector.
+I risultati provvisori compaiono solo nel registro dell'Interprete; la Sala riceve il testo definitivo. I **Comandi vocali** permettono di sostituire espressioni pronunciate con punteggiatura, testo e ritorni a capo. Le correzioni di punteggiatura e dei comandi completati in segmenti successivi aggiornano i sottotitoli già visualizzati.
 
-### Connecting
+- **Pulisci sottotitoli** svuota il testo condiviso senza fermare il riconoscimento.
+- **Sospendi invio** lascia attivo il riconoscimento ma esclude dall'invio i segmenti pronunciati durante la sospensione. **Riprendi invio** prosegue con i segmenti successivi.
+- **Interrompi riconoscimento** libera il microfono e arresta il motore locale; chat e collegamento con la Sala rimangono disponibili.
 
-1. Launch `LS.DIT.exe` on both Windows PCs and choose the respective roles.
-2. On **Interprete**, select **Condividi finestra e ottieni PIN**, then choose the application window to share.
-3. Communicate the displayed PIN to the operator in **Sala**.
-4. On **Sala**, select the appropriate audio input, enter the PIN and click **Connettiti**.
-5. Use the chat and audio/video links. Confirm **Disconnettiti** to end a session; the application stops its capture tracks when disconnected.
+## Proiezione e registro
 
-PeerJS handles WebRTC signaling, so there is no manual SDP exchange. The room reserves a video media section in its offer so the interpreter's video can be negotiated alongside the room's audio. The interpreter's screen capture is configured for text legibility, targeting **15 fps** rather than smooth motion; actual resolution and bitrate remain dependent on WebRTC, network conditions and the browser engine.
+La Sala dispone di una finestra di proiezione indipendente, spostabile e ridimensionabile. **Mostra/Nascondi** e la **X** della proiezione ne cambiano la visibilità senza interrompere la sessione. Minimizzare la finestra principale lascia attiva la proiezione; chiudere l'applicazione chiude entrambe.
 
-## Projection window
+Per il testo, la barra a comparsa regola colori, dimensione del carattere e trasparenza dello sfondo. **Nascondi barra titolo** rende disponibile una maniglia di trascinamento; **Sottotitoli in primo piano** mantiene la proiezione sopra le altre finestre. Posizione, dimensioni, trasparenza e opzioni native vengono salvate nelle preferenze.
 
-The room's projection is a **separate, non-modal window**. Minimizing the main window leaves projection active; closing the main application terminates both windows.
+Per il video, **Crop** seleziona l'area da mostrare, **OK** o Invio conferma, **Cancel** o Esc annulla e **Restore** ripristina immagine intera e dimensioni precedenti. Il ritaglio è locale alla Sala. La cattura privilegia la leggibilità del testo, con un obiettivo di 15 fps; la qualità effettiva dipende dalla rete e da WebRTC.
 
-- **Mostra/Nascondi** toggles the projection window without recreating the connection or losing its current size, position or crop. Closing the projection window using its **X** hides it instead of ending the session.
-- Hover over projection to show the toolbar. Select **Crop**, drag to define a rectangular area, and adjust the selection if needed. **OK** (or Enter) applies the crop; **Cancel** (or Esc) cancels. **Restore** returns to the full image and the previous window dimensions.
-- Cropping takes place **locally in Sala**, not at the interpreter: the source video is left unchanged. The crop accounts for letterboxing and remains aligned as the window is resized. A new session starts with the full image.
-- The **Nascondi barra titolo finestra di proiezione** checkbox removes the native frame. In frameless mode, hover to reveal a four-arrow drag handle. This preference is saved locally.
+Il **Registro eventi** mostra messaggi operativi, trascrizioni ed errori. **Copia** include anche i dettagli tecnici nascosti; **Pulisci** svuota il registro in memoria. Creare `logs/` accanto all'eseguibile abilita i file di log per sessione; creare `debug/` abilita la diagnostica Kroko. Entrambe le raccolte sono facoltative e possono contenere il testo pronunciato.
 
-The remote video is transferred to the room's separate display via a second, local WebRTC connection; only its signaling is exchanged between Wails windows.
+## Configurazione e rete
 
-## Setup and portable configuration
+I file mancanti vengono creati in `config/` accanto all'eseguibile. I file presenti vengono conservati. La cartella dell'applicazione deve essere scrivibile.
 
-Create `logs/` beside the executable to enable per-session panel logs; create `debug/` to enable detailed Kroko diagnostics. Neither directory is created automatically. `preferences.json` now separates `common`, `interpreter`, and `room`; `kroko.json` holds both the selected model and endpoint thresholds. The room's projection window remembers its size and position. See [configuration details](docs/configuration.md).
-
-
-**Setup** opens a fixed-height dialog with audio device selection, PeerJS signaling options and an independently scrollable list of STUN/TURN servers. Save and Cancel remain accessible at the bottom.
-
-LS.DIT uses one portable configuration directory alongside the executable:
-`LS.DIT/config/`. It does **not** read or write `%APPDATA%\\LS.DIT` or JSON files
-directly beside the EXE. Missing files are generated automatically at startup.
-Existing files are not overwritten.
-
-| File | Purpose |
+| File | Contenuto |
 | --- | --- |
-| `config/signaling.json` | PeerJS and ICE/STUN/TURN configuration. |
-| `config/preferences.json` | Role and audio device preferences. |
-| `config/voice-commands.json` | Spoken keyword replacements. |
-| `config/kroko.json` | Kroko endpoint thresholds (seconds). |
+| `config/signaling.json` | Server PeerJS e server ICE/STUN/TURN |
+| `config/preferences.json` | Ruolo, dispositivi audio e preferenze di proiezione |
+| `config/voice-commands.json` | Espressioni pronunciate e sostituzioni |
+| `config/kroko.json` | Modello e soglie di fine segmento |
+| `config/kroko-pro.key` | Chiave Pro, se inserita dall'utente |
 
-The initial contents of `config/kroko.json` are:
+Le impostazioni predefinite usano PeerJS su `0.peerjs.com:443`, TLS, due server STUN Google e nessun TURN. Per reti restrittive può servire un server TURN configurato nel Setup. La libreria PeerJS 1.5.5 viene caricata da jsDelivr; collegamento e caricamento dell'interfaccia richiedono quindi accesso ai servizi di rete. Il download iniziale dei modelli richiede accesso a Hugging Face o al server Kroko.
 
-```json
-{
-  "rule1MinTrailingSilence": 0.25,
-  "rule2MinTrailingSilence": 0.125,
-  "rule3MinUtteranceLength": 10
-}
-```
+Il PIN identifica la sessione e non è una password. Le credenziali TURN e la chiave Pro sono salvate localmente in chiaro: escluderle da repository e pacchetti distribuiti. La configurazione completa è descritta in [docs/configuration.md](docs/configuration.md).
 
-Edit the file while recognition is stopped; the values are reloaded on the
-next start of the Kroko recognizer. Invalid values produce an explicit error.
-For earlier builds, copy relevant settings **manually** from
-`%APPDATA%\\LS.DIT\\` (or from files beside the old executable) into the
-new `config/` directory. There is no implicit migration or AppData fallback.
-Keep the extracted application in a writable directory; first run requires
-permission to create `config/`.
+## Sviluppo e verifica
 
-Default signaling uses `0.peerjs.com:443` over TLS, two Google STUN servers and **no TURN**. You can configure your own PeerJS/STUN/TURN infrastructure.
+Il backend usa **Go 1.26** e **Wails 3.1.0**; il frontend è JavaScript senza fase di bundling. I sorgenti Go sono divisi fra `main.go`, `internal/desktop/`, `internal/kroko/` e `internal/portable/`. [docs/architecture.md](docs/architecture.md) descrive responsabilità, flussi e confini dei moduli.
 
-**Security:** TURN usernames and passwords in `signaling.json` are stored as plaintext. Never commit actual credentials or an operational shared TURN secret. Treat a preconfigured ZIP as sensitive for as long as its credentials remain valid.
+La [procedura di verifica](TESTING.md) comprende test automatici, compilazione Windows e prove manuali su audio, riconoscimento, proiezione e riconnessione. Il [workflow Windows](.github/workflows/windows-prototype.yml) genera i binding Wails, esegue i test, incorpora icone e metadati da `winres/` e prepara il pacchetto con il runtime Kroko.
 
-## Windows build and tests
+Le build CI riportano `2.0.<numero build>` nella finestra principale e `2.0.<numero build>.0` nelle proprietà dell'eseguibile Windows.
 
-The [Windows prototype workflow](.github/workflows/windows-prototype.yml) builds a portable `LS.DIT.exe`, embeds the GitHub Actions run number in the window captions, runs Go tests and JavaScript tests covering projection, recognition and subtitle handling. Download the executable from the latest successful workflow run's `LS.DIT-Kroko-Windows-amd64-prototype` artifact.
+## Autore e riferimenti
 
-Requirements for building from source: **Go 1.26**, **Wails v3.1.0**, Node.js (for the JavaScript tests) and the Windows toolchain/WebView2 runtime. The application uses WebView2 on Windows.
+**Autore e copyright:** Gabriele Carioli. **Compagnia:** DIT - Università di Bologna.
 
-A simplified local Go build, after preparing the Wails bindings, is:
-
-```powershell
-go build -tags production -o LS.DIT.exe .
-```
-
-Windows icon resources are generated with `go-winres make --arch amd64` from `winres/winres.json` and `winres/icon.png` before compiling. Run `go install github.com/tc-hib/go-winres@v0.3.3` once when building locally; the GitHub Actions workflow installs it automatically.
-
-The browser PeerJS client (pinned to version **1.5.5**) is currently loaded from jsDelivr when the app starts. The portable EXE therefore still needs network access to that CDN; bundling the client is future work.
-
-For regression checks, see [TESTING.md](TESTING.md). Successful CI builds do not replace live checks of microphone access, window capture and screen projection on the target PCs.
-
-## Security and planned work
-
-**Current PINs are pairing identifiers, not authentication credentials.** They are six-digit PeerJS peer IDs and should not be relied upon to protect sensitive sessions. PeerJS signaling and ICE server configuration alone do not restrict use of a TURN relay.
-
-Temporary TURN credentials are **planned, not implemented**:
-
-- **Conference deployment:** distribute a preconfigured ZIP containing temporary TURN credentials created shortly before the event, expiring after the conference day with a small margin.
-- **Routine use:** an authenticated HTTPS endpoint, potentially using university-wide authentication, issues credentials valid for approximately one week.
-- Keep the coturn shared secret **only on the server**. Clients receive short-lived credentials, not that secret.
-- Add limits for connection count, bandwidth and credential issuance rate. Expiry limits when a client can authenticate; its effect on already established TURN allocations needs separate handling.
-
-Other planned or exploratory work:
-
-- **macOS port (not started):** Wails supports Intel and Apple Silicon, but microphone/output-device behavior, WebRTC and especially `getDisplayMedia()` under WKWebView require validation. ScreenCaptureKit-based native capture may be needed for the interpreter role.
-- **Application icon:** the provided projector-and-speech-bubble SVG appears in the shared title bar. A matching Windows EXE icon is embedded by `go-winres` during the Windows build.
-- Bundle PeerJS locally and harden session authentication/acceptance before wider deployment.
-
-The project evolves on `main`; check the latest successful Windows build before deploying to a classroom or conference.
+- [Kroko ASR](https://kroko.ai/) e [modelli Community](https://huggingface.co/Banafo/Kroko-ASR)
+- [Runtime kroko-onnx](https://github.com/kroko-ai/kroko-onnx)
+- [Attribuzioni](licenses/KROKO-ATTRIBUTION.txt)
+- [TODO e cambiamenti significativi](TODO.txt)

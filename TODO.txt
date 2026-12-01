@@ -1,18 +1,49 @@
 LS.DIT - TODO
+=============
 
-Prossima release
+Attività aperte
 ---------------
 
-- Salvare posizione e dimensioni della finestra di proiezione soltanto alla
-  chiusura dell'applicazione, invece che dopo ogni spostamento/ridimensionamento.
-  Conservare l'ultimo valore anche dopo crop e cambi di modalita', valutando
-  esplicitamente il comportamento in caso di chiusura forzata/crash.
-  Nessuna modifica alla release corrente.
+- Verificare sul campo Community 64/128 e Pro 32 con il runtime unificato,
+  usando i microfoni e le reti di destinazione; includere avvio/stop,
+  cambio modello, perdita del dispositivo e sessioni prolungate.
+- Completare le prove di proiezione: tema chiaro/scuro, trasparenza
+  0/50/100%, cornice nativa, riapertura e passaggio tra video e testo.
+- Valutare il salvataggio della geometria soltanto alla chiusura
+  dell'applicazione, definendo il comportamento dopo crash e crop.
+  Attualmente il salvataggio avviene con debounce e alla chiusura.
+- Includere PeerJS nel pacchetto per eliminare il caricamento da CDN.
+- Definire autenticazione/accettazione delle sessioni oltre al PIN
+  numerico, e limiti di utilizzo dell'infrastruttura.
+- Credenziali TURN temporanee: pacchetti per eventi oppure servizio
+  HTTPS autenticato per l'emissione. Conservare il segreto coturn
+  soltanto sul server; definire scadenza, quote e gestione delle
+  allocazioni già attive.
+- Valutare la protezione locale della chiave Pro e un'alternativa
+  all'argomento --key, se supportata dal runtime upstream.
+- Valutare il port macOS solo dopo prove di acquisizione finestra,
+  permessi e dispositivi audio con Wails/WebView; il port non è iniziato.
 
-- La combinazione validata nel prototipo experiment/projection-transparency
-  e' stata trasferita in main: finestra frameless + bordo DWM nascosto.
-  Lo slider regola la trasparenza del solo sfondo dei sottotitoli testuali,
-  lasciando invariata la proiezione video dello screenshare.
-  Verificare sul campo alternanza caption, tema chiaro/scuro, trasparenza
-  0/50/100%, riapertura finestra e ritorno da video a testo.
-  Rimuovere la sperimentazione dal branch soltanto dopo tale verifica.
+Cambiamenti significativi
+-------------------------
+
+- Revisione del codice: backend organizzato in desktop, kroko e portable;
+  accesso ai file e binding centralizzati, rimossi percorso Web Speech e
+  preparazione ONNX non più utilizzati. Il registro mostra il suffisso
+  modificato delle trascrizioni invece di ripetere l'intero snapshot;
+  il protocollo verso la Sala conserva le revisioni cumulative.
+- Runtime Kroko unificato: Community e Pro usano il server locale e
+  modelli .data. Il caricamento diretto dei payload ONNX è stato
+  sostituito. Le cache Community estratte in models/kroko-it/community-*
+  non vengono usate dal loader .data e non sono eliminate automaticamente.
+- Configurazione concentrata in config/ accanto all'eseguibile,
+  preferenze separate per common/interpreter/room, chiave Pro separata.
+  Non vengono importate automaticamente configurazioni AppData o
+  preferences.json con struttura precedente.
+- Log e diagnostica diventati facoltativi tramite logs/ e debug/;
+  pesi dei modelli scaricati al primo uso invece di inclusi nel pacchetto.
+- Proiezione indipendente con ritaglio video, geometria persistente,
+  cornice e trasparenza dello sfondo testuale. La soluzione frameless
+  con bordo DWM nascosto è confluita in main dall'esperimento dedicato.
+- Metadati Windows: autore/copyright Gabriele Carioli, compagnia
+  DIT - Università di Bologna, versione allineata al numero build.

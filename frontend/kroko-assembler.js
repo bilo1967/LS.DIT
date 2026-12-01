@@ -2,12 +2,14 @@
 // Publish each segment immediately; later segments may revise its ending.
 import { normalizeVoiceCommands, normalizeKrokoEllipsis, reviewPunctuation } from "./voice-format.js";
 
+// Quote user-defined spoken phrases before building the keyword matcher.
 function escapeRegExp(text) {
   return text.replace(/[|\\{}()[\]^$+*?.]/g, "\\$&");
 }
 
+// Longest phrases win when one command is the prefix of another.
 function keywordPattern(commands) {
-  const phrases=normalizeVoiceCommands(commands).map(({t})=>t.trim())
+  const phrases=commands.map(({t})=>t.trim())
     .filter(Boolean).sort((a,b)=>b.length-a.length).map(escapeRegExp);
   return phrases.length
     ? new RegExp("(?<![\\p{L}\\p{N}])(?:" + phrases.join("|") +
@@ -26,7 +28,7 @@ export function krokoReplaceCommands(raw, commands) {
   let text=source.replace(regex,matched=>{
     const marker="\uE010"+markers.length+"\uE011";
     const rule=rules.find(({t})=>t.toLocaleLowerCase("it-IT")===matched.toLocaleLowerCase("it-IT"));
-    markers.push({marker,spoken:matched,replacement:rule.r});
+    markers.push({marker,replacement:rule.r});
     return marker;
   });
   for(const {marker} of markers) {
@@ -41,6 +43,7 @@ export function krokoReplaceCommands(raw, commands) {
     (_,letter)=>letter.toLocaleUpperCase("it-IT"));
 }
 
+// Apply shared punctuation rules and capitalize the first subtitle character.
 function reviewKrokoText(text) {
   // An explicit newline is not necessarily a sentence boundary.
   let value=reviewPunctuation(text).replace(/^[ \t]+/u,"");
@@ -61,10 +64,7 @@ export function createKrokoAssembler(getCommands=()=>[]) {
       rendered=reviewKrokoText(krokoReplaceCommands(rawText,getCommands()));
       return rendered;
     },
-    flush(){return rendered;},
-    discardPending(){},
     reset(){rawText="";rendered="";},
-    get pending(){return "";},
     get text(){return rendered;}
   };
 }

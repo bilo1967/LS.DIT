@@ -7,7 +7,6 @@ const asModule = source => "data:text/javascript;base64," + Buffer.from(source).
 const formatter = asModule(readFileSync(new URL("../frontend/voice-format.js",import.meta.url),"utf8"));
 const assembler = asModule(readFileSync(new URL("../frontend/kroko-assembler.js",import.meta.url),"utf8")
  .replace('"./voice-format.js"',JSON.stringify(formatter)));
-let stream;
 const mockWails = asModule('export function Stream(){return globalThis.__mockKrokoStream()}');
 const source = readFileSync(new URL("../frontend/kroko-speech.js",import.meta.url),"utf8")
   .replace('"/wails/runtime.js"',JSON.stringify(mockWails))
@@ -18,17 +17,21 @@ const {initKrokoSpeech} = await import(asModule(source));
 function makeRecognizer(commands=[],onListeningChange=()=>{}) {
  const messages=[];
  const lines=[];
- stream = {close(){},onmessage:null};
- globalThis.__mockKrokoStream = ()=>stream;
+ const streams=[];
+ globalThis.__mockKrokoStream = ()=>{
+  const stream={close(){},onmessage:null};
+  streams.push(stream);
+  return stream;
+ };
  const ui={button:{textContent:"",onclick:null},status:{textContent:""},interim:{textContent:""}};
  const speech=initKrokoSpeech({
   ...ui, getCommands:()=>commands, onListeningChange, log: (...args)=>lines.push(args),
   onTranscript: packet=>messages.push(packet)
  });
- const receive=(type,text,extra={})=>stream.onmessage({
+ const receive=(type,text,extra={})=>streams.at(-1).onmessage({
   data:new TextEncoder().encode(JSON.stringify({type,text,...extra}))
  });
- return {speech,receive,messages,lines,ui};
+ return {speech,receive,messages,lines,ui,streams};
 }
 
 test("Kroko keeps recognition alive while subtitle transmission is suspended", async()=>{
@@ -178,5 +181,105 @@ test("listening state reports actual microphone activation and interruption",asy
   else globalThis.AudioContext=oldAudioContext;
   if(oldAudioWorkletNode===undefined) delete globalThis.AudioWorkletNode;
   else globalThis.AudioWorkletNode=oldAudioWorkletNode;
+ }
+});
+
+
+test("corrected command suffix does not replay the transcript history in log",async()=>{
+ const r=makeRecognizer([{t:"a capo",r:"\n"}]);
+ await r.speech.start();
+ r.receive("final","Una lunga trascrizione precedente. Riga da mandare a");
+ r.receive("final"," capo. Dopo");
+ assert.equal(r.speech.snapshot().final,"Una lunga trascrizione precedente. Riga da mandare\nDopo");
+ assert.deepEqual(r.lines.filter(row=>row[2]==="transcript").map(row=>row[0]),[
+  "Una lunga trascrizione precedente. Riga da mandare a","Dopo"
+ ]);
+ r.speech.stop();
+});
+
+test("native punctuation replacing trailing spacing logs only the changed tail",async()=>{
+ const r=makeRecognizer();
+ await r.speech.start();
+ r.receive("final","Un intero paragrafo precedente. Finisco ");
+ r.receive("final",". ricomincio");
+ assert.equal(r.speech.snapshot().final,"Un intero paragrafo precedente. Finisco. Ricomincio");
+ assert.equal(r.lines.filter(row=>row[2]==="transcript").at(-1)[0],". Ricomincio");
+ r.speech.stop();
+});
+
+test("a deletion-only command correction updates the projection without an empty log row",async()=>{
+ const r=makeRecognizer([{t:"elimina parola",r:""}]);
+ await r.speech.start();
+ r.receive("final","Una frase elimina");
+ const count=r.lines.filter(row=>row[2]==="transcript").length;
+ const revision=r.speech.snapshot().revision;
+ r.receive("final"," parola");
+ assert.equal(r.speech.snapshot().final,"Una frase ");
+ assert(r.speech.snapshot().revision>revision);
+ assert.equal(r.lines.filter(row=>row[2]==="transcript").length,count);
+ r.speech.stop();
+});
+
+test("late close and error callbacks cannot stop a replacement stream",async()=>{
+ const r=makeRecognizer();
+ await r.speech.start();
+ const old=r.streams.at(-1);
+ r.speech.stop();
+ await r.speech.start();
+ old.onclose();
+ old.onerror();
+ assert.equal(r.speech.active,true);
+ assert.equal(r.lines.filter(row=>row[2]==="error").length,0);
+ r.receive("final","nuova sessione");
+ assert.equal(r.speech.snapshot().final,"Nuova sessione");
+ r.speech.stop();
+});
+
+test("a canceled microphone request releases its tracks after another session starts",async()=>{
+ const descriptor=Object.getOwnPropertyDescriptor(globalThis,"navigator");
+ let resolveCapture;
+ let stopped=0;
+ Object.defineProperty(globalThis,"navigator",{configurable:true,value:{mediaDevices:{
+  getUserMedia:()=>new Promise(resolve=>{resolveCapture=resolve;})
+ }}});
+ try {
+  const r=makeRecognizer();
+  await r.speech.start();
+  const activating=r.receive("ready","");
+  r.speech.stop();
+  await r.speech.start();
+  resolveCapture({getTracks:()=>[{stop(){stopped++;}}]});
+  await activating;
+  assert.equal(stopped,1);
+  assert.equal(r.speech.active,true);
+  assert.equal(r.ui.button.textContent,"Caricamento Kroko...");
+  assert.equal(r.lines.filter(row=>row[2]==="error").length,0);
+  r.speech.stop();
+ } finally {
+  if(descriptor) Object.defineProperty(globalThis,"navigator",descriptor);
+  else delete globalThis.navigator;
+ }
+});
+
+test("rejection from a canceled microphone request cannot stop its replacement",async()=>{
+ const descriptor=Object.getOwnPropertyDescriptor(globalThis,"navigator");
+ let rejectCapture;
+ Object.defineProperty(globalThis,"navigator",{configurable:true,value:{mediaDevices:{
+  getUserMedia:()=>new Promise((resolve,reject)=>{rejectCapture=reject;})
+ }}});
+ try {
+  const r=makeRecognizer();
+  await r.speech.start();
+  const activating=r.receive("ready","");
+  r.speech.stop();
+  await r.speech.start();
+  rejectCapture(new Error("old request canceled"));
+  await activating;
+  assert.equal(r.speech.active,true);
+  assert.equal(r.lines.filter(row=>row[2]==="error").length,0);
+  r.speech.stop();
+ } finally {
+  if(descriptor) Object.defineProperty(globalThis,"navigator",descriptor);
+  else delete globalThis.navigator;
  }
 });

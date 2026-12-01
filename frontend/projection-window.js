@@ -1,6 +1,8 @@
 // Main-window controls for native visibility and the optional projection titlebar.
-import { Call, Events } from "/wails/runtime.js";
+import { Events } from "/wails/runtime.js";
+import { callService } from "./backend.js";
 
+// Synchronize visibility/frame controls with the persistent native window.
 export function initProjectionWindow({ onShown, savePreference, failure }) {
   const button = document.getElementById("openProjection");
   const caption = document.getElementById("projectionButtonLabel");
@@ -20,7 +22,7 @@ export function initProjectionWindow({ onShown, savePreference, failure }) {
   button.onclick = async () => {
     button.disabled = true;
     try {
-      const visible = await Call.ByName("main.ProjectionService.Toggle");
+      const visible = await callService("ProjectionService", "Toggle");
       visibility(visible);
       if (visible) onShown();
     } catch (error) {
@@ -35,12 +37,12 @@ export function initProjectionWindow({ onShown, savePreference, failure }) {
     const next = checkbox.checked;
     checkbox.disabled = true;
     try {
-      await Call.ByName("main.ProjectionService.SetTitlebarHidden", next);
+      await callService("ProjectionService", "SetTitlebarHidden", next);
       await savePreference({ hideProjectionTitlebar: next });
       hiddenTitlebar = next;
     } catch (error) {
       checkbox.checked = hiddenTitlebar;
-      await Call.ByName("main.ProjectionService.SetTitlebarHidden", hiddenTitlebar).catch(console.error);
+      await callService("ProjectionService", "SetTitlebarHidden", hiddenTitlebar).catch(console.error);
       failure("Non riesco a salvare la scelta della barra titolo.", error);
     } finally {
       checkbox.disabled = false;
@@ -50,12 +52,12 @@ export function initProjectionWindow({ onShown, savePreference, failure }) {
     const next = topCheckbox.checked;
     topCheckbox.disabled = true;
     try {
-      await Call.ByName("main.ProjectionService.SetAlwaysOnTop", next);
+      await callService("ProjectionService", "SetAlwaysOnTop", next);
       await savePreference({ projectionAlwaysOnTop: next });
       alwaysOnTop = next;
     } catch (error) {
       topCheckbox.checked = alwaysOnTop;
-      await Call.ByName("main.ProjectionService.SetAlwaysOnTop", alwaysOnTop).catch(console.error);
+      await callService("ProjectionService", "SetAlwaysOnTop", alwaysOnTop).catch(console.error);
       failure("Non riesco a salvare i sottotitoli in primo piano.", error);
     } finally {
       topCheckbox.disabled = false;
@@ -66,7 +68,7 @@ export function initProjectionWindow({ onShown, savePreference, failure }) {
   return {
     // Automatic opening on receipt of a video must never toggle an open view off.
     async show() {
-      await Call.ByName("main.ProjectionService.Open");
+      await callService("ProjectionService", "Open");
       visibility(true);
       onShown();
     },
@@ -74,10 +76,10 @@ export function initProjectionWindow({ onShown, savePreference, failure }) {
     async applyPreference(preferences) {
       hiddenTitlebar = !!preferences.room.hideProjectionTitlebar;
       checkbox.checked = hiddenTitlebar;
-      await Call.ByName("main.ProjectionService.SetTitlebarHidden", hiddenTitlebar);
+      await callService("ProjectionService", "SetTitlebarHidden", hiddenTitlebar);
       alwaysOnTop = !!preferences.room.projectionAlwaysOnTop;
       topCheckbox.checked = alwaysOnTop;
-      await Call.ByName("main.ProjectionService.SetAlwaysOnTop", alwaysOnTop);
+      await callService("ProjectionService", "SetAlwaysOnTop", alwaysOnTop);
     },
   };
 }
