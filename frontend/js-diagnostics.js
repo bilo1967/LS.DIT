@@ -35,6 +35,27 @@
     last = signature;
     total++;
     pending.push(entry);
+    // Keep an on-screen fallback if the native Wails bridge is also broken.
+    if (kind === "error" || kind === "rejection" || kind === "startup") {
+      const show = () => {
+        if (!document.body) return;
+        let panel = document.getElementById("jsStartupError");
+        if (!panel) {
+          panel = document.createElement("div");
+          panel.id = "jsStartupError";
+          panel.setAttribute("role", "alert");
+          panel.style.cssText = "position:fixed;left:12px;right:12px;bottom:12px;z-index:2147483647;" +
+            "padding:12px;background:#fff0ee;color:#7a1515;border:2px solid #b42626;" +
+            "border-radius:8px;font:13px/1.4 sans-serif;white-space:pre-wrap;overflow-wrap:anywhere";
+          document.body.append(panel);
+        }
+        panel.textContent = "Errore JavaScript LS.DIT: " + entry.message +
+          "\n" + entry.source + "\n" +
+          "Dettagli: debug/js-errors.log (se il bridge Wails è disponibile)";
+      };
+      if (document.body) show();
+      else document.addEventListener("DOMContentLoaded", show, {once:true});
+    }
     void flush();
   }
   window.addEventListener("error", event => {
@@ -53,6 +74,9 @@
   };
   // Retry pending reports once native runtime initialization has completed.
   window.addEventListener("load", () => void flush());
+  // A failed early bridge call must not permanently discard pending reports.
+  // Limit retries to active failure reports; normal launches do no work.
+  setInterval(() => { if (pending.length) void flush(); }, 2000);
   // Run independently of the load event: pending top-level module awaits can
   // themselves prevent that event from firing.
   setTimeout(() => {
