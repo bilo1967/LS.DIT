@@ -6,8 +6,10 @@ const asModule = source => "data:text/javascript;base64," + Buffer.from(source).
 const backend = asModule(readFileSync(new URL("../frontend/backend.js", import.meta.url), "utf8")
   .replace('import { Call } from "/wails/runtime.js";',
     'const Call = {ByName:(...args)=>globalThis.__settingsNativeCall(...args)};'));
+const audioDevices = asModule(readFileSync(new URL("../frontend/audio-devices.js", import.meta.url), "utf8"));
 const {initSettings} = await import(asModule(readFileSync(new URL("../frontend/settings.js", import.meta.url), "utf8")
-  .replace('"./backend.js"', JSON.stringify(backend))));
+  .replace('"./backend.js"', JSON.stringify(backend))
+  .replace('"./audio-devices.js"', JSON.stringify(audioDevices))));
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 async function setup({save = async () => {}, chooseDevice = async () => {},
