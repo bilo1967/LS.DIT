@@ -36,6 +36,7 @@ func Run(assets fs.FS, buildNumber string) error {
 			application.NewService(&VoiceCommandsService{store: store}),
 			application.NewService(diagnostics),
 			application.NewService(&LogService{store: store}),
+			application.NewService(&FrontendDiagnosticsService{store: store}),
 		},
 		Assets: application.AssetOptions{
 			Handler: application.AssetFileServerFS(content),

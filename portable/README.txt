@@ -143,6 +143,10 @@ Pulisci svuota solo il registro in memoria.
 Per salvare gli eventi creare logs accanto all'eseguibile. Ogni
 ruolo/sessione usa un file YYYYMMDD-HHMMSS-interpreter.log o -room.log.
 
+Errori JavaScript (anche durante l'avvio): debug\\js-errors.log.
+La cartella debug viene creata automaticamente al primo errore JS.
+Il registro include messaggi console.error, eccezioni e promise non gestite.
+
 Per la diagnostica Kroko creare debug accanto all'eseguibile:
 - kroko-final-segments.txt: segmenti grezzi definitivi, uno per riga,
   con spazi originali; a capo e backslash interni sono rappresentati

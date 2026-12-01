@@ -193,12 +193,17 @@ export async function initSettings(interfaceAPI) {
   app = interfaceAPI;
   preferenceWrites = Promise.resolve();
   savingSettings = false;
-  signaling = await invoke("LoadSignaling");
-  preferences = await invoke("LoadPreferences");
-  kroko = await invoke("LoadKroko");
-  app.setSignaling(signaling);
-  app.setPreferences(preferences);
-  $("openSettings").addEventListener("click", showSettings);
+  $("openSettings").addEventListener("click", () => {
+    if (!signaling || !preferences || !kroko) {
+      $("settingsError").textContent = "Impostazioni non ancora disponibili. Verificare debug/js-errors.log.";
+      $("settingsDialog").showModal();
+      return;
+    }
+    void showSettings().catch(error => {
+      $("settingsError").textContent = "Impossibile elencare i dispositivi: " + String(error.message || error);
+      $("settingsDialog").showModal();
+    });
+  });
   $("cancelSettings").addEventListener("click", () => $("settingsDialog").close());
   $("closeSettings").addEventListener("click", () => $("settingsDialog").close());
   $("addICE").addEventListener("click", () => {
@@ -210,5 +215,12 @@ export async function initSettings(interfaceAPI) {
   $("settingsRefreshDevices").addEventListener("click", async () => { await app.refreshDevices(); await updateDeviceOptions(); });
   $("settingsKrokoModel").addEventListener("change",updateProKeyVisibility);
   $("settingsForm").addEventListener("submit", saveDialog);
+  // Register UI actions before waiting on native calls. This ensures Setup
+  // can report a startup failure instead of appearing completely unresponsive.
+  signaling = await invoke("LoadSignaling");
+  preferences = await invoke("LoadPreferences");
+  kroko = await invoke("LoadKroko");
+  app.setSignaling(signaling);
+  app.setPreferences(preferences);
   return { savePrefs, getPreferences: () => preferences };
 }

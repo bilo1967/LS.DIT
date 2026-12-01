@@ -38,7 +38,7 @@ Per il testo, la barra a comparsa regola colori, dimensione del carattere e tras
 
 Per il video, **Crop** seleziona l'area da mostrare, **OK** o Invio conferma, **Cancel** o Esc annulla e **Restore** ripristina immagine intera e dimensioni precedenti. Il ritaglio è locale alla Sala. La cattura privilegia la leggibilità del testo, con un obiettivo di 15 fps; la qualità effettiva dipende dalla rete e da WebRTC.
 
-Il **Registro eventi** mostra messaggi operativi, trascrizioni ed errori. **Copia** include anche i dettagli tecnici nascosti; **Pulisci** svuota il registro in memoria. Creare `logs/` accanto all'eseguibile abilita i file di log per sessione; creare `debug/` abilita la diagnostica Kroko. Entrambe le raccolte sono facoltative e possono contenere il testo pronunciato.
+Il **Registro eventi** mostra messaggi operativi, trascrizioni ed errori. **Copia** include anche i dettagli tecnici nascosti; **Pulisci** svuota il registro in memoria. Creare `logs/` accanto all'eseguibile abilita i file di log per sessione; creare `debug/` abilita la diagnostica Kroko. Gli errori JavaScript del frontend vengono salvati automaticamente in `debug/js-errors.log`, anche se la cartella non esiste prima dell'avvio. Entrambe le raccolte sono facoltative e possono contenere il testo pronunciato.
 
 ## Configurazione e rete
 

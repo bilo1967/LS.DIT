@@ -23,6 +23,7 @@ func TestFrontendServicePackageMatchesRuntimeBindings(t *testing.T) {
 		reflect.TypeFor[VoiceCommandsService](),
 		reflect.TypeFor[KrokoDiagnosticsService](),
 		reflect.TypeFor[LogService](),
+		reflect.TypeFor[FrontendDiagnosticsService](),
 		reflect.TypeFor[ProjectionService](),
 	}
 	for _, service := range services {
