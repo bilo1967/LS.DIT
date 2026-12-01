@@ -65,6 +65,16 @@ jobs:
       - name: Generate Windows icon resources
         shell: pwsh
         run: |
+          # Match Windows Explorer metadata with the version in the window title.
+          $version = "2.0.${{ github.run_number }}.0"
+          $resource = Get-Content winres/winres.json -Raw | ConvertFrom-Json
+          $resource.RT_VERSION.'#1'.'0000'.fixed.file_version = $version
+          $resource.RT_VERSION.'#1'.'0000'.fixed.product_version = $version
+          foreach ($language in @('0410', '0409')) {
+            $resource.RT_VERSION.'#1'.'0000'.info.$language.FileVersion = $version
+            $resource.RT_VERSION.'#1'.'0000'.info.$language.ProductVersion = $version
+          }
+          $resource | ConvertTo-Json -Depth 20 | Set-Content winres/winres.json -Encoding UTF8
           go install github.com/tc-hib/go-winres@v0.3.3
           & "$(go env GOPATH)\bin\go-winres.exe" make --arch amd64
           if (!(Test-Path "rsrc_windows_amd64.syso")) { throw "Windows icon resource not generated" }
