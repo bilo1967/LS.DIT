@@ -59,13 +59,6 @@ jobs:
           if (!$installed) { throw 'Wails CLI installation failed after three attempts' }
           & $cli generate bindings -names
           if ($LASTEXITCODE -ne 0) { throw 'Wails binding generation failed' }
-      - name: Stage native Sherpa runtime for tests
-        shell: pwsh
-        run: |
-          $modulePath = go list -m -f '{{.Dir}}' github.com/k2-fsa/sherpa-onnx-go-windows
-          $dllDir = Join-Path $modulePath 'lib/x86_64-pc-windows-gnu'
-          Copy-Item (Join-Path $dllDir '*.dll') .
-          if (!(Test-Path 'sherpa-onnx-c-api.dll')) { throw 'Sherpa DLLs missing' }
       - name: Run Go tests
         shell: pwsh
         run: go test ./...
@@ -113,7 +106,6 @@ jobs:
       - name: Assemble portable package
         shell: pwsh
         run: |
-          Copy-Item *.dll dist/
           New-Item -ItemType Directory -Force dist/licenses | Out-Null
           Copy-Item licenses/KROKO-ATTRIBUTION.txt dist/licenses/
           Copy-Item portable/README.txt dist/README.txt

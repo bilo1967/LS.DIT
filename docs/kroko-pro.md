@@ -27,3 +27,7 @@ Riferimenti:
 https://github.com/kroko-ai/kroko-onnx
 https://docs.kroko.ai/on-premise/
 https://download.kroko.ai/models/Kroko-IT-Pro-32-L-Streaming-001.data
+
+
+## Runtime unificato (dicembre 2026)
+Community 64/128 e Pro 32 usano lo stesso runtime Kroko WebSocket su 127.0.0.1 e lo stesso downloader verificato, adattati da DIT.tafono. I file Community rimangono in formato .data, non vengono piu' estratti in quattro componenti ONNX. La chiave viene passata esclusivamente per Pro. I modelli Community precedentemente estratti in models/kroko-it/community-* non vengono cancellati automaticamente; il nuovo loader scarica e conserva il corrispondente .data in models/kroko/. Rimane invariata la gestione della sessione: il server viene avviato all'inizio del riconoscimento e arrestato alla fine.

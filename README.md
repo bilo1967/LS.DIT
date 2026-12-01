@@ -9,7 +9,7 @@ The room projects the captions in a separate, freely positionable window. Both o
 
 ## How it works
 
-Integrated mode supports Kroko Community 64-L (default), Community 128-L, and Pro 32-L (licensed), with models downloaded on demand. Kroko Pro runs through a local loopback WebSocket server.
+Integrated mode supports Kroko Community 64-L (default), Community 128-L, and Pro 32-L (licensed). All three use a single verified `.data` model loader and the official local Kroko WebSocket server on 127.0.0.1. Only the Pro model requires a local activation key.
 
 At startup, choose one of two roles:
 

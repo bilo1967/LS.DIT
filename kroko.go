@@ -1,17 +1,15 @@
 package main
 
 import (
- "encoding/binary"
  "errors"
- "math"
  "fmt"
+ "math"
+ "net/http"
  "os"
  "path/filepath"
  "sync"
- "strings"
  "time"
 
- sherpa "github.com/k2-fsa/sherpa-onnx-go/sherpa_onnx"
  "github.com/wailsapp/wails/v3/pkg/application"
 )
 
@@ -41,8 +39,8 @@ func (cfg KrokoConfig) validate() error {
    return errors.New("kroko.json: endpoint timing must be within (0, 120] seconds")
   }
  }
- if cfg.Model!="pro32" {if _,err:=krokoModelForID(cfg.Model);err!=nil{return err}}
- return nil
+ _,err:=krokoModelForID(cfg.Model)
+ return err
 }
 
 func loadKrokoConfig() (KrokoConfig, error) {
@@ -60,94 +58,42 @@ func (*ConfigService) SaveKroko(cfg KrokoConfig) error {
  return saveJSON("kroko.json",cfg)
 }
 
-// One recognizer per audio session. Decoder runs on its stream handler goroutine,
-// never on the WebView audio worklet thread.
+
+// Both Community and Pro run through the same local Kroko server.
+// The Pro key is supplied only for licensed models.
 func registerKrokoStream(app *application.App) {
  var exclusive sync.Mutex
- app.HandleStream("kroko-audio", func(conn *application.StreamConn) {
+ app.HandleStream("kroko-audio",func(conn *application.StreamConn) {
   exclusive.Lock()
   defer exclusive.Unlock()
   defer conn.Close()
-
-  executable, err := os.Executable()
-  if err != nil { _ = conn.SendJSON(map[string]string{"type":"error","message":err.Error()}); return }
   settings,err:=loadKrokoConfig()
-  if err!=nil { _=conn.SendJSON(map[string]string{"type":"error","message":fmt.Sprintf("Configurazione Kroko: %v",err)}); return }
-  if settings.Model=="pro32" {
-   err:=runKrokoPro(conn,filepath.Dir(executable),func(phase string,bytes int64){
-    _=conn.SendJSON(map[string]any{"type":"download","phase":phase,"model":"Pro 32","bytes":bytes})
-   })
-   if err!=nil{_=conn.SendJSON(map[string]string{"type":"error","message":fmt.Sprintf("Kroko Pro: %v",err)})}
-   return
-  }
+  if err!=nil { _=conn.SendJSON(map[string]string{"type":"error","message":fmt.Sprintf("Configurazione Kroko: %v",err)});return }
   model,err:=krokoModelForID(settings.Model)
-  if err!=nil{_=conn.SendJSON(map[string]string{"type":"error","message":err.Error()});return}
-  modelDir,err:=krokoDownloadAndPrepare(filepath.Dir(executable),model,func(phase string, bytes int64){
-   _=conn.SendJSON(map[string]any{"type":"download","phase":phase,"model":model.ID,"bytes":bytes})
-  })
-  if err!=nil {
-   _=conn.SendJSON(map[string]string{"type":"error","message":fmt.Sprintf("Modello Kroko %s: %v",model.ID,err)})
-   return
+  if err!=nil {_=conn.SendJSON(map[string]string{"type":"error","message":err.Error()});return}
+  binary,err:=os.Executable()
+  if err!=nil {_=conn.SendJSON(map[string]string{"type":"error","message":err.Error()});return}
+  base:=filepath.Dir(binary)
+  start:=time.Now()
+  progress:=func(phase string,bytes int64){
+   _=conn.SendJSON(map[string]any{"type":"download","phase":phase,"model":model.Label,"bytes":bytes})
   }
-
-  endpoint := settings
-  cfg := sherpa.OnlineRecognizerConfig{}
-  cfg.FeatConfig = sherpa.FeatureConfig{SampleRate:krokoSampleRate,FeatureDim:80}
-  cfg.ModelConfig.Transducer.Encoder = filepath.Join(modelDir,"encoder.onnx")
-  cfg.ModelConfig.Transducer.Decoder = filepath.Join(modelDir,"decoder.onnx")
-  cfg.ModelConfig.Transducer.Joiner = filepath.Join(modelDir,"joiner.onnx")
-  cfg.ModelConfig.Tokens = filepath.Join(modelDir,"tokens.txt")
-  cfg.ModelConfig.NumThreads = 2
-  cfg.ModelConfig.Provider = "cpu"
-  cfg.DecodingMethod = "greedy_search"
-  cfg.EnableEndpoint = 1
-  cfg.Rule1MinTrailingSilence = endpoint.Rule1MinTrailingSilence
-  cfg.Rule2MinTrailingSilence = endpoint.Rule2MinTrailingSilence
-  cfg.Rule3MinUtteranceLength = endpoint.Rule3MinUtteranceLength
-
-  loadStarted := time.Now()
-  recognizer := sherpa.NewOnlineRecognizer(&cfg)
-  if recognizer == nil { _ = conn.SendJSON(map[string]string{"type":"error","message":"Impossibile inizializzare Kroko"}); return }
-  defer sherpa.DeleteOnlineRecognizer(recognizer)
-  stream := sherpa.NewOnlineStream(recognizer)
-  if stream == nil { _ = conn.SendJSON(map[string]string{"type":"error","message":"Impossibile creare lo stream Kroko"}); return }
-  defer sherpa.DeleteOnlineStream(stream)
-  loadMs := time.Since(loadStarted).Milliseconds()
-  _ = appendKrokoDebug("model-ready", map[string]any{"loadMs": loadMs})
-  _ = conn.SendJSON(map[string]any{"type":"ready","loadMs":loadMs,"model":model.ID})
-  last := ""
-  var firstAudioAt time.Time
-  firstResultLogged := false
-  for {
-   frame, err := conn.Receive()
-   if err != nil { return }
-   if firstAudioAt.IsZero() { firstAudioAt = time.Now(); _ = appendKrokoDebug("first-audio", nil) }
-   if len(frame) == 0 { return }
-   if len(frame)%2 != 0 { continue }
-   samples := make([]float32, len(frame)/2)
-   for i := range samples { samples[i] = float32(int16(binary.LittleEndian.Uint16(frame[i*2:]))) / 32768 }
-   stream.AcceptWaveform(krokoSampleRate, samples)
-   for recognizer.IsReady(stream) { recognizer.Decode(stream) }
-   result := recognizer.GetResult(stream)
-   raw := result.Text
-   endpointReached := recognizer.IsEndpoint(stream)
-   if raw != "" && !firstResultLogged {
-    firstResultLogged = true
-    _ = appendKrokoDebug("first-result", map[string]any{"firstResultMs":time.Since(firstAudioAt).Milliseconds()})
-   }
-   if endpointReached {
-    if raw != "" {
-     if err := appendKrokoFinalSegment(raw); err != nil { fmt.Fprintln(os.Stderr, "Kroko final segments:", err) }
-     _ = appendKrokoDebug("asr-final", map[string]any{"raw":raw,"result":result})
-     _ = conn.SendJSON(map[string]any{"type":"final","text":raw,"tokenText":strings.Join(result.Tokens, "")})
-    }
-    recognizer.Reset(stream)
-    last = ""
-   } else if raw != last {
-    last = raw
-    _ = appendKrokoDebug("asr-interim", map[string]any{"raw":raw,"result":result})
-    _ = conn.SendJSON(map[string]any{"type":"interim","text":raw})
-   }
+  if !model.cached(base) {
+   progress("start",0)
+   client:=&http.Client{Timeout:20*time.Minute}
+   err=downloadKrokoModel(conn.Context(),client,model.url(),model.path(base),model,func(bytes,total int64){progress("progress",bytes)})
+   if err!=nil {_=conn.SendJSON(map[string]string{"type":"error","message":fmt.Sprintf("Download Kroko: %v",err)});return}
+   progress("complete",0)
+  } else {
+   progress("cached",0)
+  }
+  progress("starting",0)
+  process,err:=startKrokoProcess(conn.Context(),base,model,settings)
+  if err!=nil {_=conn.SendJSON(map[string]string{"type":"error","message":fmt.Sprintf("Avvio Kroko: %v",err)});return}
+  defer process.close()
+  progress("connected",0)
+  if err=runKrokoAudio(conn,process,model,time.Since(start).Milliseconds());err!=nil{
+   _=conn.SendJSON(map[string]string{"type":"error","message":fmt.Sprintf("Kroko: %v",err)})
   }
  })
 }
