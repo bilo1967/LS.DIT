@@ -7,7 +7,9 @@ La piattaforma di riferimento è Windows x64 con WebView2. Per compilare servono
 Dalla root del repository, in PowerShell:
 
 ```powershell
+gofmt -w (git ls-files '*.go')
 go mod tidy
+go mod verify
 go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
 & "$(go env GOPATH)\bin\wails3.exe" generate bindings -names
 node --test
@@ -18,6 +20,8 @@ go install github.com/tc-hib/go-winres@v0.3.3
 New-Item -ItemType Directory -Force dist | Out-Null
 go build -tags production -trimpath -ldflags="-s -w -H=windowsgui" -o dist/LS.DIT.exe .
 ```
+
+La CI controlla anche che formattazione e file delle dipendenze siano aggiornati, esegue il race detector su `internal/kroko` e `internal/portable`, e verifica versione, compagnia e copyright nell’eseguibile prodotto.
 
 La generazione delle risorse usa `winres/winres.json` e le icone nelle diverse risoluzioni presenti in `winres/`. Per eseguire il riconoscimento occorre anche il runtime nella cartella `dist/kroko-pro/`: il [workflow Windows](.github/workflows/windows-prototype.yml) ne gestisce download, verifica SHA-256 e inclusione nel pacchetto. Scaricare l'artefatto **LS.DIT-Windows-amd64** da una sua esecuzione riuscita è il percorso completo per ottenere la distribuzione portatile.
 

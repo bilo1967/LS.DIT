@@ -390,6 +390,7 @@ function disconnect(writeLog = true) {
 // Prioritize the readability of text over smooth animation.
 const SHARING_FPS = 15;
 const SHARING_BITRATE = 6000000; // bits/s, cap rather than guaranteed rate
+// Capture the selected subtitle window with settings suited to readable text.
 async function captureTextWindow() {
   const stream = await navigator.mediaDevices.getDisplayMedia({
     video: { frameRate: { ideal: SHARING_FPS, max: SHARING_FPS } },
@@ -410,6 +411,7 @@ async function captureTextWindow() {
   }
   return stream;
 }
+// Request text-friendly video encoding when the browser exposes sender controls.
 async function prioritizeTextEncoding(call, label) {
   const pc = call?.peerConnection;
   if (!pc) return;
@@ -658,6 +660,7 @@ async function startRoomMedia() {
     log("L'Interprete ha interrotto la connessione.");
   });
 }
+// Relay the room's video to the independent projection through local WebRTC.
 async function startProjection() {
   // Revealing the same page preserves both the WebRTC connection and its crop.
   await projectionWindow.show();

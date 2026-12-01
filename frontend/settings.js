@@ -90,10 +90,12 @@ function updateProKeyVisibility() {
   $("settingsProKeyRow").hidden = !visible;
 }
 
+// Inline icons keep the device labels independent of external image requests.
 function microphoneIcon() {
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg>';
 }
 
+// Match the output-device label to the microphone icon's visual size.
 function headphonesIcon() {
   return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="13" width="4" height="8" rx="2"/><rect x="17" y="13" width="4" height="8" rx="2"/></svg>';
 }
