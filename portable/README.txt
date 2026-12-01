@@ -11,7 +11,12 @@ AVVIO RAPIDO
 
 1. Estrarre tutto il pacchetto in una cartella scrivibile. Mantenere
    LS.DIT.exe insieme alle cartelle kroko-pro e licenses.
-2. Avviare LS.DIT.exe su entrambi i PC; è richiesto Microsoft WebView2.
+2. Avviare LS.DIT.exe su entrambi i PC; e' richiesto Microsoft WebView2.
+   Se Kroko segnala librerie Visual C++ mancanti, installare Microsoft
+   Visual C++ Redistributable x64 (una volta per PC) da:
+   https://aka.ms/vc14/vc_redist.x64.exe
+   L'installer vc_redist.x64.exe NON e' incluso nel pacchetto.
+   Eseguire il download esclusivamente da Microsoft.
 3. Scegliere Interprete su una postazione e Sala sull'altra.
 4. Nell'Interprete aprire Setup e scegliere cuffie, microfono e modello.
 5. Scegliere una modalità:

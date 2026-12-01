@@ -10,7 +10,7 @@ LS.DIT è un'applicazione portatile per Windows per la sottotitolazione dal vivo
 ## Avvio rapido
 
 1. Scarica l'artefatto **LS.DIT-Windows-amd64** dall'ultima esecuzione riuscita di [Windows](https://github.com/bilo1967/LS.DIT/actions/workflows/windows-prototype.yml). Estrai tutto in una cartella scrivibile su ciascun PC, mantenendo `LS.DIT.exe`, `kroko-pro/` e `licenses/` insieme.
-2. Avvia `LS.DIT.exe` e scegli il ruolo. È richiesto il runtime Microsoft WebView2.
+2. Avvia `LS.DIT.exe` e scegli il ruolo. È richiesto Microsoft WebView2; se il runtime Kroko segnala DLL Visual C++ mancanti, installa [Microsoft Visual C++ Redistributable x64](https://aka.ms/vc14/vc_redist.x64.exe) dal sito Microsoft. L'installer non è incluso nel pacchetto.
 3. Nell'Interprete, apri **Setup** e scegli cuffie e microfono. Per il riconoscimento integrato scegli anche il modello Kroko.
 4. Premi **Riconoscimento voc. integrato**, quindi **Avvia riconoscimento**; oppure **Ric. vocale esterno (condividi finestra)** e seleziona la finestra dell'applicazione di sottotitolazione. La finestra da condividere deve essere aperta e non ridotta a icona.
 5. Comunica il PIN a sei cifre alla Sala. Nella Sala scegli l'ingresso audio, inserisci il PIN e premi **Connettiti**.

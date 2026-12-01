@@ -1,19 +1,9 @@
 // Editor for the standalone, portable voice-commands.json dictionary.
 import { callService } from "./backend.js";
-import { normalizeVoiceCommands } from "./voice-format.js";
+import { normalizeVoiceCommands, displayReplacement, parseReplacement } from "./voice-format.js";
 
 const $ = id => document.getElementById(id);
 const invoke = (method, ...args) => callService("VoiceCommandsService", method, ...args);
-
-// Expose newline/tab escapes in the single-line dictionary editor.
-function displayReplacement(value) {
-  return value.replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t");
-}
-// Restore supported escape sequences without interpreting arbitrary code.
-function parseReplacement(value) {
-  return value.replace(/\\([\\nrt])/g, (_, symbol) =>
-    symbol === "n" ? "\n" : symbol === "r" ? "\r" : symbol === "t" ? "\t" : "\\");
-}
 
 // Load and edit the portable command dictionary; publish changes only after saving.
 export async function initVoiceCommands({ log }) {

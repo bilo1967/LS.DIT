@@ -16,7 +16,7 @@ Il download avviene in un file temporaneo, con cancellazione legata alla session
 
 ## Processo e audio
 
-Il pacchetto contiene il runtime in `kroko-pro/`, incluso `kroko-onnx-online-websocket-server.exe` e le DLL della stessa build. Il nome della directory è condiviso anche dai modelli Community.
+Il pacchetto contiene il runtime in `kroko-pro/`, incluso `kroko-onnx-online-websocket-server.exe` e le DLL della stessa build. L'installer Microsoft `vc_redist.x64.exe` non viene distribuito: se sul PC manca il runtime Visual C++, installare [Microsoft Visual C++ Redistributable x64](https://aka.ms/vc14/vc_redist.x64.exe) dal sito ufficiale. L'installazione è di sistema e va eseguita una sola volta. Il nome della directory è condiviso anche dai modelli Community.
 
 All'avvio del riconoscimento l'applicazione legge la configurazione, rende disponibile il modello, sceglie una porta locale e avvia il server. La build distribuita ascolta soltanto su `127.0.0.1`. Il processo termina alla chiusura della sessione di riconoscimento; non rimane residente tra uno stop e un nuovo avvio.
 
@@ -33,6 +33,8 @@ La chiave è salvata in chiaro e viene passata al server tramite l'argomento `--
 ## Build del runtime
 
 Il [workflow dedicato](../.github/workflows/kroko-pro-runtime.yml) compila il runtime Windows dal commit upstream `f572b3b9494bef692142e05f3e1f0120845109b5` con supporto Pro e applica il vincolo loopback. Pubblica i binari e il loro checksum nella release `kroko-pro-runtime-1.12.9-windows-x64-loopback`.
+
+Il workflow del runtime esclude l'installer Visual C++ e quello applicativo lo elimina anche dagli archivi preesistenti, senza rimuovere le DLL effettivamente richieste dal server.
 
 Il [workflow applicativo](../.github/workflows/windows-prototype.yml) riutilizza questo archivio, ne controlla SHA-256 e lo include nel pacchetto. La distribuzione non contiene modelli né chiavi. Le [attribuzioni](../licenses/KROKO-ATTRIBUTION.txt) accompagnano il pacchetto; per termini e licenze consultare le fonti dei rispettivi componenti.
 

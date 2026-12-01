@@ -142,6 +142,9 @@ jobs:
           if (!(Test-Path 'dist/kroko-pro/kroko-onnx-online-websocket-server.exe')) { throw 'Kroko executable missing' }
           if (!(Test-Path 'dist/kroko-pro/libssl-3-x64.dll')) { throw 'Kroko OpenSSL DLL missing' }
           if (!(Test-Path 'dist/kroko-pro/onnxruntime.dll')) { throw 'ONNX runtime DLL missing' }
+          # Existing pinned releases may still contain Microsoft's optional installer.
+          Get-ChildItem 'dist/kroko-pro' -Recurse -File -Filter 'vc_redist*.exe' | Remove-Item -Force
+          if (Get-ChildItem 'dist/kroko-pro' -Recurse -File -Filter 'vc_redist*.exe') { throw 'VC++ installer must not be packaged' }
       - name: Assemble portable package
         shell: pwsh
         run: |

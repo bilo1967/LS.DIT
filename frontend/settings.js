@@ -1,5 +1,6 @@
 // Editable connection and per-PC preferences for LS.DIT.
 import { callService } from "./backend.js";
+import { listAudioDevices } from "./audio-devices.js";
 
 const $ = (id) => document.getElementById(id);
 const invoke = (method, ...args) => callService("ConfigService", method, ...args);
@@ -116,14 +117,7 @@ async function updateDeviceOptions() {
   if (interpreter) {
     const microphone = $("settingsMicrophone");
     const selected = preferences.interpreter.microphoneId || "";
-    let inputs = await navigator.mediaDevices.enumerateDevices();
-    if (inputs.filter(d=>d.kind==="audioinput"&&d.deviceId&&d.deviceId!=="default").length === 0) {
-      try {
-        const permission = await navigator.mediaDevices.getUserMedia({audio:true,video:false});
-        permission.getTracks().forEach(t=>t.stop());
-        inputs = await navigator.mediaDevices.enumerateDevices();
-      } catch { /* Device names may remain unavailable until the user grants access. */ }
-    }
+    const inputs = await listAudioDevices({requestPermission:true, requireInput:true});
     microphone.replaceChildren(new Option("Predefinito", ""));
     for (const device of inputs.filter(d=>d.kind==="audioinput"&&d.deviceId&&d.deviceId!=="default"))
       microphone.add(new Option(device.label || "Microfono " + microphone.length, device.deviceId));

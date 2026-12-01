@@ -1,6 +1,17 @@
 // Text normalization shared by Kroko assembly and the voice-command editor.
 // Raw recognizer segments keep their token spacing until assembly is complete.
 
+// Display control characters in single-line inputs without doubling literal backslashes.
+export function displayReplacement(value) {
+  return String(value ?? "").replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t");
+}
+
+// Translate explicitly typed control escapes; ordinary backslashes are unchanged.
+export function parseReplacement(value) {
+  return String(value ?? "").replace(/\\([nrt])/g, (_, symbol) =>
+    symbol === "n" ? "\n" : symbol === "r" ? "\r" : "\t");
+}
+
 // Collapse literal runs of periods before applying spoken punctuation commands.
 export function normalizeKrokoEllipsis(text) {
   return String(text ?? "").replace(/\.{3,}/gu, "…");

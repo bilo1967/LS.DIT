@@ -2,7 +2,7 @@
 import { Events } from "/wails/runtime.js";
 import { callService } from "./backend.js";
 import { initSessionLog } from "./session-log.js";
-import { replaceMicrophoneTrack } from "./audio-devices.js";
+import { replaceMicrophoneTrack, listAudioDevices } from "./audio-devices.js";
 import { initSettings } from "./settings.js";
 import { initProjectionWindow } from "./projection-window.js";
 import { initKrokoSpeech } from "./kroko-speech.js";
@@ -16,6 +16,7 @@ const sessionLog = initSessionLog({element:$("log"), getRole:() => role});
 const {log, interim:logInterim, persist:persistLog} = sessionLog;
 let peer = null, data = null, media = null;
 let localStream = null, remoteStream = null;
+let deviceRefreshRevision = 0;
 let busy = false;
 let sessionMode = null; // interpreter: external | integrated
 let roomMode = null; // room: mode announced by the interpreter
@@ -137,7 +138,10 @@ function newRole(next) {
     ? '<svg viewBox="0 0 24 24"><path d="M4 14v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="13" width="4" height="8" rx="2"/><rect x="17" y="13" width="4" height="8" rx="2"/></svg>'
     : '<svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M7 21h10"/></svg>';
   $("deviceSelect").replaceChildren(new Option("Predefinito", ""));
-  refreshDevices(true);
+  void refreshDevices(true).then(() => {
+    if (role === next && next === "interpreter")
+      return chooseAudioSink($("deviceSelect").value);
+  }).catch(error => log("Impossibile inizializzare le cuffie.", error.message, "error"));
   setStatus("Non connesso");
   log(role === "interpreter" ? "Modalità Interprete pronta." : "Modalità Sala pronta.");
   savePrefs({common:{role:next}}).catch(e => log("Non riesco a memorizzare il ruolo.", e.message, "error"));
@@ -270,28 +274,26 @@ async function chooseAudioSink(deviceId) {
     await audio.setSinkId(deviceId);
   } else if (deviceId) log("WebView2 non permette di scegliere le cuffie: uso l'uscita predefinita.");
 }
-// Refresh device choices and request permission only when labels are unavailable.
+// Refresh devices after initial permissions, retaining saved selections. Discard
+// obsolete asynchronous enumerations when roles or devices change rapidly.
 async function refreshDevices(requestPermission = false) {
+  const revision = ++deviceRefreshRevision;
+  const currentRole = role;
+  if (!currentRole) return;
   const select = $("deviceSelect");
-  const selected = select.value || (role === "room" ? preferences.room.inputDeviceId : preferences.interpreter.outputDeviceId) || "";
-  select.replaceChildren(new Option("Predefinito", ""));
+  const saved = currentRole === "room" ? preferences.room.inputDeviceId : preferences.interpreter.outputDeviceId;
+  const selected = select.value || saved || "";
   try {
-    let devices = await navigator.mediaDevices.enumerateDevices();
-    const kind = role === "room" ? "audioinput" : "audiooutput";
-    // WebView2 can hide audio inputs until the user authorizes microphone access.
-    if (role === "room" && requestPermission && devices.filter(d=>d.kind==="audioinput").length <= 1 && !localStream) {
-      try {
-        const temporary = await navigator.mediaDevices.getUserMedia({audio:true,video:false});
-        devices = await navigator.mediaDevices.enumerateDevices();
-        temporary.getTracks().forEach(track=>track.stop());
-      } catch(e) { log("Microfono non autorizzato. Verifica i permessi di Windows.",e.message,"error"); }
-    }
-    for (const d of devices.filter(x => x.kind === kind && x.deviceId && x.deviceId !== "default")) {
-      select.add(new Option(d.label || (kind === "audioinput" ? "Ingresso " : "Uscita ") + select.length, d.deviceId));
-    }
-    if ([...select.options].some(x => x.value === selected)) select.value = selected;
-  } catch (e) {
-    log("Impossibile elencare i dispositivi audio.", e.message, "error");
+    const devices = await listAudioDevices({requestPermission:requestPermission === true, requireInput:currentRole === "room"});
+    if (revision !== deviceRefreshRevision || role !== currentRole) return;
+    const kind = currentRole === "room" ? "audioinput" : "audiooutput";
+    select.replaceChildren(new Option("Predefinito", ""));
+    for (const device of devices.filter(d => d.kind === kind && d.deviceId && d.deviceId !== "default"))
+      select.add(new Option(device.label || (kind === "audioinput" ? "Ingresso " : "Uscita ") + select.length, device.deviceId));
+    if ([...select.options].some(option => option.value === selected)) select.value = selected;
+    else if (selected) log("Dispositivo audio salvato non disponibile; uso quello predefinito.");
+  } catch (error) {
+    if (revision === deviceRefreshRevision) log("Impossibile elencare i dispositivi audio.", error.message, "error");
   }
 }
 // Acquire the room microphone and refresh the device labels after permission.
@@ -997,7 +999,7 @@ $("deviceSelect").onchange = async () => {
     failure("Non riesco a cambiare il dispositivo audio.", e);
   } finally { select.disabled = false; }
 };
-navigator.mediaDevices?.addEventListener?.("devicechange", refreshDevices);
+navigator.mediaDevices?.addEventListener?.("devicechange", () => { void refreshDevices(false); });
 // Audio element is not visible, but must exist for WebRTC playback.
 const audio = document.createElement("audio");
 audio.id = "incomingAudio";

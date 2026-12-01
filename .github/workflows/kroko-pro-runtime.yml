@@ -81,6 +81,8 @@ jobs:
         run: |
           mkdir -p kroko-pro-runtime
           cp -a upstream-kroko/release_artifacts/windows/bin-pro/. kroko-pro-runtime/
+          # Visual C++ Redistributable is installed system-wide when needed, not bundled.
+          find kroko-pro-runtime -type f -iname 'vc_redist*.exe' -delete
           cp upstream-kroko/upstream-commit.txt kroko-pro-runtime/
           find kroko-pro-runtime -maxdepth 2 -type f -printf '%p %s bytes\n' | sort
           test -n "$(find kroko-pro-runtime -iname '*.exe' -print -quit)"
