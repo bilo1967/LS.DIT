@@ -10,6 +10,7 @@ on:
       - "internal/**"
       - "go.mod"
       - "go.sum"
+      - ".gitattributes"
       - "frontend/**"
       - "winres/**"
       - "tests/**"
