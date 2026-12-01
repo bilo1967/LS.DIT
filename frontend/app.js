@@ -17,6 +17,7 @@ const {log, interim:logInterim, persist:persistLog} = sessionLog;
 let peer = null, data = null, media = null;
 let localStream = null, remoteStream = null;
 let deviceRefreshRevision = 0;
+let deviceInitialization = Promise.resolve();
 let busy = false;
 let sessionMode = null; // interpreter: external | integrated
 let roomMode = null; // room: mode announced by the interpreter
@@ -138,12 +139,23 @@ function newRole(next) {
     ? '<svg viewBox="0 0 24 24"><path d="M4 14v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="13" width="4" height="8" rx="2"/><rect x="17" y="13" width="4" height="8" rx="2"/></svg>'
     : '<svg viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M7 21h10"/></svg>';
   $("deviceSelect").replaceChildren(new Option("Predefinito", ""));
-  void refreshDevices(true).then(() => {
-    if (role === next && next === "interpreter")
-      return chooseAudioSink($("deviceSelect").value);
-  }).catch(error => log("Impossibile inizializzare le cuffie.", error.message, "error"));
-  setStatus("Non connesso");
-  log(role === "interpreter" ? "Modalità Interprete pronta." : "Modalità Sala pronta.");
+  // Do not enable a session until saved audio endpoints are enumerated and
+  // the interpreter's playback device has been applied.
+  for (const id of ["startInterpreter", "startIntegrated", "joinRoom"]) $(id).disabled = true;
+  setStatus("Caricamento dispositivi audio");
+  deviceInitialization = refreshDevices(true).then(async () => {
+    if (role !== next) return;
+    if (next === "interpreter") await chooseAudioSink($("deviceSelect").value);
+  }).catch(error => {
+    if (role === next) log("Inizializzazione audio incompleta; controlla i dispositivi.", error.message, "error");
+  }).finally(() => {
+    if (role !== next) return;
+    if (!busy) {
+      for (const id of ["startInterpreter", "startIntegrated", "joinRoom"]) $(id).disabled = false;
+      setStatus("Non connesso");
+    }
+    log(next === "interpreter" ? "Modalità Interprete pronta." : "Modalità Sala pronta.");
+  });
   savePrefs({common:{role:next}}).catch(e => log("Non riesco a memorizzare il ruolo.", e.message, "error"));
 }
 // Build PeerJS configuration from the validated portable settings.
@@ -298,6 +310,7 @@ async function refreshDevices(requestPermission = false) {
 }
 // Acquire the room microphone and refresh the device labels after permission.
 async function selectedAudio() {
+  await deviceInitialization;
   const deviceId = $("deviceSelect").value;
   const stream = await navigator.mediaDevices.getUserMedia({audio: deviceId ? { deviceId:{exact:deviceId} } : true, video:false});
   log("Audio della sala acquisito.", stream.getAudioTracks()[0]?.label || "Dispositivo predefinito");
