@@ -25,14 +25,14 @@ type Stream interface {
 // Diagnostics optionally records exact recognizer output. The callbacks run on
 // the result reader; recording failures do not interrupt live subtitling.
 type Diagnostics struct {
-	Record func(kind string, payload any) error
+	Record       func(kind string, payload any) error
 	FinalSegment func(raw string) error
 }
 
 // audioFrame carries a receive result to the bidirectional stream coordinator.
 type audioFrame struct {
 	data []byte
-	err error
+	err  error
 }
 
 // RunAudio bridges mono PCM16 to Kroko's float32 WebSocket protocol. It owns
@@ -49,12 +49,16 @@ func RunAudio(conn Stream, process *Process, model Model, loadMs int64, diagnost
 		}
 		cancel()
 		_ = conn.Close()
-		if socket != nil { _ = socket.Close() }
+		if socket != nil {
+			_ = socket.Close()
+		}
 		readers.Wait()
 	}()
 	var err error
 	socket, err = process.connect(ctx)
-	if err != nil { return fmt.Errorf("connecting to local Kroko: %w", err) }
+	if err != nil {
+		return fmt.Errorf("connecting to local Kroko: %w", err)
+	}
 	if err := conn.SendJSON(map[string]any{"type": "ready", "model": model.Label, "language": model.Language, "loadMs": loadMs}); err != nil {
 		return err
 	}
@@ -68,9 +72,12 @@ func RunAudio(conn Stream, process *Process, model Model, loadMs int64, diagnost
 			data, err := conn.Receive()
 			select {
 			case frames <- audioFrame{data: data, err: err}:
-			case <-ctx.Done(): return
+			case <-ctx.Done():
+				return
 			}
-			if err != nil || isStopFrame(data) { return }
+			if err != nil || isStopFrame(data) {
+				return
+			}
 		}
 	}()
 	go func() {
@@ -84,21 +91,31 @@ func RunAudio(conn Stream, process *Process, model Model, loadMs int64, diagnost
 		case <-ctx.Done():
 			return nil
 		case err := <-results:
-			if ctx.Err() != nil { return nil }
-			if err == nil { return errors.New("Kroko ended the stream before the stop request") }
+			if ctx.Err() != nil {
+				return nil
+			}
+			if err == nil {
+				return errors.New("Kroko ended the stream before the stop request")
+			}
 			return fmt.Errorf("reading Kroko results: %w", err)
 		case frame := <-frames:
 			if frame.err != nil {
-				if ctx.Err() != nil { return nil }
+				if ctx.Err() != nil {
+					return nil
+				}
 				return frame.err
 			}
 			if isStopFrame(frame.data) {
 				return finishStream(ctx, socket, conn, results)
 			}
-			if len(frame.data) == 0 || len(frame.data)%2 != 0 { continue }
+			if len(frame.data) == 0 || len(frame.data)%2 != 0 {
+				continue
+			}
 			audio = pcm16ToFloat32(audio, frame.data)
-			_ = socket.SetWriteDeadline(time.Now().Add(5*time.Second))
-			if err := socket.WriteMessage(websocket.BinaryMessage, audio); err != nil { return err }
+			_ = socket.SetWriteDeadline(time.Now().Add(5 * time.Second))
+			if err := socket.WriteMessage(websocket.BinaryMessage, audio); err != nil {
+				return err
+			}
 		}
 	}
 }
@@ -108,8 +125,12 @@ func isStopFrame(frame []byte) bool { return len(frame) == 1 && frame[0] == 1 }
 
 // pcm16ToFloat32 reuses the output buffer after each synchronous socket write.
 func pcm16ToFloat32(audio, frame []byte) []byte {
-	size := len(frame)*2
-	if cap(audio) < size { audio = make([]byte, size) } else { audio = audio[:size] }
+	size := len(frame) * 2
+	if cap(audio) < size {
+		audio = make([]byte, size)
+	} else {
+		audio = audio[:size]
+	}
 	for index := 0; index < len(frame)/2; index++ {
 		sample := float32(int16(binary.LittleEndian.Uint16(frame[index*2:]))) / 32768
 		binary.LittleEndian.PutUint32(audio[index*4:], math.Float32bits(sample))
@@ -121,38 +142,54 @@ func pcm16ToFloat32(audio, frame []byte) []byte {
 func readResults(socket *websocket.Conn, conn Stream, diagnostics Diagnostics) error {
 	for {
 		_, message, err := socket.ReadMessage()
-		if err != nil { return err }
-		if string(message) == "Done!" { return nil }
-		var result struct {
-			Text string `json:"text"`
-			Type string `json:"type"`
-			IsFinal bool `json:"is_final"`
+		if err != nil {
+			return err
 		}
-		if json.Unmarshal(message, &result) != nil { continue }
+		if string(message) == "Done!" {
+			return nil
+		}
+		var result struct {
+			Text    string `json:"text"`
+			Type    string `json:"type"`
+			IsFinal bool   `json:"is_final"`
+		}
+		if json.Unmarshal(message, &result) != nil {
+			continue
+		}
 		packet := map[string]string{"type": "interim", "text": result.Text}
 		if result.IsFinal || result.Type == "final" {
-			if result.Text == "" { continue }
+			if result.Text == "" {
+				continue
+			}
 			packet["type"] = "final"
 			// Leading whitespace distinguishes word boundaries from split words.
 			packet["tokenText"] = result.Text
-			if diagnostics.FinalSegment != nil { _ = diagnostics.FinalSegment(result.Text) }
+			if diagnostics.FinalSegment != nil {
+				_ = diagnostics.FinalSegment(result.Text)
+			}
 		}
 		if diagnostics.Record != nil && result.Text != "" {
 			_ = diagnostics.Record("asr-"+packet["type"], map[string]any{"raw": result.Text})
 		}
-		if err := conn.SendJSON(packet); err != nil { return err }
+		if err := conn.SendJSON(packet); err != nil {
+			return err
+		}
 	}
 }
 
 // finishStream asks Kroko to flush pending recognition and bounds the wait.
 func finishStream(ctx context.Context, socket *websocket.Conn, conn Stream, results <-chan error) error {
-	_ = socket.SetWriteDeadline(time.Now().Add(5*time.Second))
-	if err := socket.WriteMessage(websocket.TextMessage, []byte("Done")); err != nil { return err }
-	timer := time.NewTimer(6*time.Second)
+	_ = socket.SetWriteDeadline(time.Now().Add(5 * time.Second))
+	if err := socket.WriteMessage(websocket.TextMessage, []byte("Done")); err != nil {
+		return err
+	}
+	timer := time.NewTimer(6 * time.Second)
 	defer timer.Stop()
 	select {
 	case err := <-results:
-		if err != nil { return err }
+		if err != nil {
+			return err
+		}
 	case <-ctx.Done():
 		return nil
 	case <-timer.C:

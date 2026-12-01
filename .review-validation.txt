@@ -1,0 +1,236 @@
+LS.DIT consolidation review
+gofmt exit code: 0
+go: downloading github.com/gorilla/websocket v1.5.3
+go: downloading github.com/wailsapp/wails/v3 v3.1.0
+go: downloading github.com/coder/websocket v1.8.14
+go: downloading github.com/ebitengine/purego v0.11.1
+go: downloading github.com/godbus/dbus/v5 v5.2.2
+go: downloading golang.org/x/sys v0.48.0
+go: downloading golang.org/x/term v0.46.0
+go: downloading github.com/stretchr/testify v1.11.1
+go: downloading github.com/go-ole/go-ole v1.3.0
+go: downloading github.com/davecgh/go-spew v1.1.1
+go: downloading github.com/pmezard/go-difflib v1.0.0
+go: downloading gopkg.in/yaml.v3 v3.0.1
+go mod tidy exit code: 0
+go: downloading github.com/pterm/pterm v0.12.82
+go: downloading github.com/leaanthony/clir v1.7.0
+go: downloading github.com/charmbracelet/lipgloss v1.1.1-0.20250404203927-76690c660834
+go: downloading github.com/charmbracelet/x/ansi v0.11.4
+go: downloading github.com/muesli/termenv v0.16.0
+go: downloading github.com/ProtonMail/go-crypto v1.3.0
+go: downloading github.com/atterpac/refresh v1.1.4
+go: downloading github.com/charmbracelet/huh v0.8.0
+go: downloading github.com/fsnotify/fsnotify v1.9.0
+go: downloading github.com/google/shlex v0.0.0-20191202100458-e7afc7fbc510
+go: downloading github.com/leaanthony/dmg v0.0.0-20260731074841-5c28840cf819
+go: downloading github.com/modelcontextprotocol/go-sdk v1.6.1
+go: downloading github.com/rjeczalik/notify v0.9.3
+go: downloading github.com/tc-hib/winres v0.3.1
+go: downloading github.com/wailsapp/task/v3 v3.40.1-patched3
+go: downloading golang.org/x/mod v0.41.0
+go: downloading golang.org/x/image v0.45.0
+go: downloading howett.net/plist v1.0.2-0.20250314012144-ee69052608d9
+go: downloading github.com/clipperhouse/displaywidth v0.7.0
+go: downloading github.com/clipperhouse/uax29/v2 v2.4.0
+go: downloading github.com/lucasb-eyer/go-colorful v1.3.0
+go: downloading github.com/mattn/go-runewidth v0.0.19
+go: downloading github.com/aymanbagabas/go-osc52/v2 v2.0.1
+go: downloading github.com/mattn/go-isatty v0.0.20
+go: downloading github.com/rivo/uniseg v0.4.7
+go: downloading github.com/charmbracelet/x/cellbuf v0.0.14
+go: downloading golang.org/x/crypto v0.57.0
+go: downloading atomicgo.dev/cursor v0.2.0
+go: downloading atomicgo.dev/keyboard v0.2.9
+go: downloading atomicgo.dev/schedule v0.1.0
+go: downloading github.com/gookit/color v1.6.0
+go: downloading github.com/lithammer/fuzzysearch v1.1.8
+go: downloading golang.org/x/text v0.42.0
+go: downloading github.com/catppuccin/go v0.3.0
+go: downloading github.com/charmbracelet/bubbles v0.21.1-0.20250623103423-23b8fd6302d7
+go: downloading github.com/charmbracelet/bubbletea v1.3.10
+go: downloading github.com/charmbracelet/x/exp/strings v0.0.0-20260122224438-b01af16209d9
+go: downloading github.com/mitchellh/hashstructure/v2 v2.0.2
+go: downloading github.com/BurntSushi/toml v1.6.0
+go: downloading github.com/lmittmann/tint v1.1.3
+go: downloading gopkg.in/yaml.v2 v2.4.0
+go: downloading github.com/nfnt/resize v0.0.0-20180221191011-83c6a9932646
+go: downloading golang.org/x/oauth2 v0.35.0
+go: downloading github.com/google/jsonschema-go v0.4.3
+go: downloading github.com/yosida95/uritemplate/v3 v3.0.2
+go: downloading golang.org/x/tools v0.49.0
+go: downloading github.com/goreleaser/nfpm/v2 v2.44.1
+go: downloading github.com/charmbracelet/glamour v0.10.0
+go: downloading golang.org/x/sync v0.23.0
+go: downloading github.com/clipperhouse/stringish v0.1.1
+go: downloading github.com/Masterminds/semver/v3 v3.4.0
+go: downloading github.com/dominikbraun/graph v0.23.0
+go: downloading github.com/Ladicle/tabwriter v1.0.0
+go: downloading github.com/joho/godotenv v1.5.1
+go: downloading github.com/radovskyb/watcher v1.0.7
+go: downloading github.com/sajari/fuzzy v1.0.0
+go: downloading mvdan.cc/sh/v3 v3.12.0
+go: downloading github.com/cloudflare/circl v1.6.3
+go: downloading github.com/charmbracelet/colorprofile v0.4.1
+go: downloading github.com/containerd/console v1.0.5
+go: downloading github.com/charmbracelet/x/term v0.2.2
+go: downloading github.com/xo/terminfo v0.0.0-20220910002029-abceb7e1c41e
+go: downloading github.com/dustin/go-humanize v1.0.1
+go: downloading github.com/atotto/clipboard v0.1.4
+go: downloading github.com/erikgeiser/coninput v0.0.0-20211004153227-1c3628e74d0f
+go: downloading github.com/mattn/go-localereader v0.0.1
+go: downloading github.com/muesli/ansi v0.0.0-20230316100256-276c6243b2f6
+go: downloading github.com/muesli/cancelreader v0.2.2
+go: downloading github.com/segmentio/encoding v0.5.4
+go: downloading github.com/danieljoos/wincred v1.2.3
+go: downloading dario.cat/mergo v1.0.2
+go: downloading github.com/klauspost/pgzip v1.2.6
+go: downloading github.com/AlekSi/pointer v1.2.0
+go: downloading github.com/goreleaser/chglog v0.7.4
+go: downloading go.yaml.in/yaml/v3 v3.0.4
+go: downloading github.com/blakesmith/ar v0.0.0-20190502131153-809d4375e1fb
+go: downloading github.com/klauspost/compress v1.18.7
+go: downloading github.com/ulikunitz/xz v0.5.15
+go: downloading github.com/google/rpmpack v0.7.1
+go: downloading github.com/yuin/goldmark v1.7.17
+go: downloading github.com/yuin/goldmark-emoji v1.0.6
+go: downloading github.com/alecthomas/chroma/v2 v2.23.1
+go: downloading github.com/fatih/color v1.18.0
+go: downloading github.com/spf13/pflag v1.0.10
+go: downloading github.com/zeebo/xxh3 v1.1.0
+go: downloading github.com/mattn/go-zglob v0.0.6
+go: downloading github.com/go-task/slim-sprig/v3 v3.0.0
+go: downloading github.com/go-task/template v0.2.0
+go: downloading github.com/chainguard-dev/git-urls v1.0.2
+go: downloading github.com/go-git/go-billy/v5 v5.9.0
+go: downloading github.com/go-git/go-git/v5 v5.19.2
+go: downloading github.com/segmentio/asm v1.1.3
+go: downloading github.com/cavaliergopher/cpio v1.0.1
+go: downloading github.com/charmbracelet/x/exp/slice v0.0.0-20260122224438-b01af16209d9
+go: downloading github.com/microcosm-cc/bluemonday v1.0.27
+go: downloading github.com/muesli/reflow v0.3.0
+go: downloading github.com/Masterminds/sprig/v3 v3.3.0
+go: downloading gitlab.com/digitalxero/go-conventional-commit v1.0.7
+go: downloading github.com/mattn/go-colorable v0.1.14
+go: downloading github.com/dlclark/regexp2 v1.11.5
+go: downloading github.com/klauspost/cpuid/v2 v2.3.0
+go: downloading github.com/goreleaser/fileglob v1.4.0
+go: downloading github.com/aymerick/douceur v0.2.0
+go: downloading golang.org/x/net v0.60.0
+go: downloading github.com/emirpasic/gods v1.18.1
+go: downloading github.com/sergi/go-diff v1.4.0
+go: downloading github.com/Masterminds/goutils v1.1.1
+go: downloading github.com/google/uuid v1.6.0
+go: downloading github.com/huandu/xstrings v1.5.0
+go: downloading github.com/mitchellh/copystructure v1.2.0
+go: downloading github.com/shopspring/decimal v1.4.0
+go: downloading github.com/spf13/cast v1.10.0
+go: downloading github.com/gobwas/glob v0.2.3
+go: downloading github.com/pjbgf/sha1cd v0.6.0
+go: downloading github.com/cyphar/filepath-securejoin v0.6.1
+go: downloading github.com/go-git/gcfg v1.5.1-0.20230307220236-3a3c6141e376
+go: downloading github.com/gorilla/css v1.0.1
+go: downloading github.com/jbenet/go-context v0.0.0-20150711004518-d14ea06fba99
+go: downloading github.com/mitchellh/reflectwalk v1.0.2
+go: downloading gopkg.in/warnings.v0 v0.1.2
+go: downloading github.com/golang/groupcache v0.0.0-20241129210726-2c02b8208cf8
+go: downloading github.com/kevinburke/ssh_config v1.4.0
+go: downloading github.com/skeema/knownhosts v1.3.2
+go: downloading github.com/xanzy/ssh-agent v0.3.3
+go: downloading github.com/Microsoft/go-winio v0.6.2
+install Wails exit code: 0
+Wails v3.1.0 › Generate Bindings
+[30;46m[30;46m INFO [0m[0m [96m[96mProcessed: 254 Packages, 5 Services, 24 Methods, 0 Enums, 6 Models, 0 Events in 1.9823445s.[0m[0m
+[30;46m[30;46m INFO [0m[0m [96m[96mOutput directory: D:\a\LS.DIT\LS.DIT\frontend\bindings[0m[0m
+Wails bindings exit code: 0
+?   	github.com/bilo1967/LS.DIT	[no test files]
+=== RUN   TestFrontendServicePackageMatchesRuntimeBindings
+--- PASS: TestFrontendServicePackageMatchesRuntimeBindings (0.00s)
+=== RUN   TestPortableDefaultsLoadThroughServices
+--- PASS: TestPortableDefaultsLoadThroughServices (0.01s)
+=== RUN   TestPreferencesPreserveNativeProjectionUpdates
+--- PASS: TestPreferencesPreserveNativeProjectionUpdates (0.05s)
+=== RUN   TestMalformedPreferencesAreNeverOverwrittenByUpdates
+=== RUN   TestMalformedPreferencesAreNeverOverwrittenByUpdates/settings
+=== RUN   TestMalformedPreferencesAreNeverOverwrittenByUpdates/geometry
+=== RUN   TestMalformedPreferencesAreNeverOverwrittenByUpdates/transparency
+--- PASS: TestMalformedPreferencesAreNeverOverwrittenByUpdates (0.02s)
+    --- PASS: TestMalformedPreferencesAreNeverOverwrittenByUpdates/settings (0.00s)
+    --- PASS: TestMalformedPreferencesAreNeverOverwrittenByUpdates/geometry (0.00s)
+    --- PASS: TestMalformedPreferencesAreNeverOverwrittenByUpdates/transparency (0.00s)
+=== RUN   TestHandEditedKrokoAndSignalingAreValidatedOnLoad
+--- PASS: TestHandEditedKrokoAndSignalingAreValidatedOnLoad (0.02s)
+=== RUN   TestProjectionBoundsValidation
+--- PASS: TestProjectionBoundsValidation (0.00s)
+=== RUN   TestFinalSegmentLinePreservesWhitespace
+--- PASS: TestFinalSegmentLinePreservesWhitespace (0.00s)
+=== RUN   TestFinalSegmentFileAppendsOneLinePerResult
+--- PASS: TestFinalSegmentFileAppendsOneLinePerResult (0.00s)
+=== RUN   TestDebugDirectoryIsNotCreated
+--- PASS: TestDebugDirectoryIsNotCreated (0.00s)
+=== RUN   TestDisabledDiagnosticsDoNotCreateOutputOrValidatePackets
+--- PASS: TestDisabledDiagnosticsDoNotCreateOutputOrValidatePackets (0.00s)
+=== RUN   TestEnabledDiagnosticsPreservePacketWhitespace
+--- PASS: TestEnabledDiagnosticsPreservePacketWhitespace (0.03s)
+=== RUN   TestProKeyLoadSaveAndBlankFieldAreConsistent
+--- PASS: TestProKeyLoadSaveAndBlankFieldAreConsistent (0.02s)
+=== RUN   TestQueuedRecognitionCanBeCancelledWithoutTakingSlot
+--- PASS: TestQueuedRecognitionCanBeCancelledWithoutTakingSlot (0.00s)
+=== RUN   TestLogOutputRequiresExistingDirectory
+--- PASS: TestLogOutputRequiresExistingDirectory (0.00s)
+=== RUN   TestLogSessionsAreUniqueAndCloseOnShutdown
+    logging_test.go:62: rotated session handle was not closed: GetFileType C:\Users\RUNNER~1\AppData\Local\Temp\TestLogSessionsAreUniqueAndCloseOnShutdown125048329\001\logs\20261201-083729-interpreter.log: The handle is invalid.
+--- FAIL: TestLogSessionsAreUniqueAndCloseOnShutdown (0.00s)
+=== RUN   TestDITTafonoDefaultVoiceCommands
+--- PASS: TestDITTafonoDefaultVoiceCommands (0.00s)
+=== RUN   TestDefaultCurlyQuotesAndLegacyUpdate
+--- PASS: TestDefaultCurlyQuotesAndLegacyUpdate (0.00s)
+=== RUN   TestVoiceCommandEmptyListAndWhitespaceRoundTrip
+--- PASS: TestVoiceCommandEmptyListAndWhitespaceRoundTrip (0.03s)
+FAIL
+FAIL	github.com/bilo1967/LS.DIT/internal/desktop	0.253s
+=== RUN   TestEndpointArgsDefaults
+--- PASS: TestEndpointArgsDefaults (0.00s)
+=== RUN   TestEndpointArgsCustom
+--- PASS: TestEndpointArgsCustom (0.00s)
+=== RUN   TestConfigRejectsInvalidTimingsAndModels
+--- PASS: TestConfigRejectsInvalidTimingsAndModels (0.00s)
+=== RUN   TestKrokoCatalog
+--- PASS: TestKrokoCatalog (0.00s)
+=== RUN   TestKrokoDownloadAndCancel
+--- PASS: TestKrokoDownloadAndCancel (0.01s)
+=== RUN   TestRejectedDownloadPreservesCachedArchive
+--- PASS: TestRejectedDownloadPreservesCachedArchive (0.01s)
+=== RUN   TestCommunityRuntime
+    runtime_test.go:16: set LSDIT_KROKO_SMOKE to the portable package directory
+--- SKIP: TestCommunityRuntime (0.00s)
+=== RUN   TestRunAudioReportsServerFailureWhileMicrophoneIsIdle
+--- PASS: TestRunAudioReportsServerFailureWhileMicrophoneIsIdle (0.00s)
+=== RUN   TestRunAudioPreservesSamplesAndFinalWhitespace
+--- PASS: TestRunAudioPreservesSamplesAndFinalWhitespace (0.00s)
+=== RUN   TestRunAudioCancellationClosesBothReaders
+--- PASS: TestRunAudioCancellationClosesBothReaders (0.00s)
+PASS
+ok  	github.com/bilo1967/LS.DIT/internal/kroko	0.053s
+=== RUN   TestConfigFilesStayUnderPortableRoot
+--- PASS: TestConfigFilesStayUnderPortableRoot (0.00s)
+=== RUN   TestEnsureJSONPreservesMalformedExistingFile
+--- PASS: TestEnsureJSONPreservesMalformedExistingFile (0.00s)
+=== RUN   TestSaveJSONReplacesExistingTargetAndCleansTemporaryFile
+--- PASS: TestSaveJSONReplacesExistingTargetAndCleansTemporaryFile (0.02s)
+=== RUN   TestOptionalDirectoriesRequireExplicitCreation
+=== RUN   TestOptionalDirectoriesRequireExplicitCreation/logs
+=== RUN   TestOptionalDirectoriesRequireExplicitCreation/debug
+--- PASS: TestOptionalDirectoriesRequireExplicitCreation (0.01s)
+    --- PASS: TestOptionalDirectoriesRequireExplicitCreation/logs (0.00s)
+    --- PASS: TestOptionalDirectoriesRequireExplicitCreation/debug (0.00s)
+PASS
+ok  	github.com/bilo1967/LS.DIT/internal/portable	0.060s
+FAIL
+go test exit code: 1
+ok  	github.com/bilo1967/LS.DIT/internal/kroko	1.123s
+ok  	github.com/bilo1967/LS.DIT/internal/portable	1.074s
+race checks exit code: 0
+go vet exit code: 0
+Windows build exit code: 0
+Review failed: True

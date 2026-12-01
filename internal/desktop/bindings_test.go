@@ -10,9 +10,13 @@ import (
 
 func TestFrontendServicePackageMatchesRuntimeBindings(t *testing.T) {
 	backend, err := os.ReadFile(filepath.Join("..", "..", "frontend", "backend.js"))
-	if err != nil { t.Fatal(err) }
+	if err != nil {
+		t.Fatal(err)
+	}
 	match := regexp.MustCompile(`const\s+SERVICE_PACKAGE\s*=\s*["']([^"']+)["']`).FindSubmatch(backend)
-	if len(match) != 2 { t.Fatal("cannot find the frontend's named-binding package") }
+	if len(match) != 2 {
+		t.Fatal("cannot find the frontend's named-binding package")
+	}
 	frontendPackage := string(match[1])
 	services := []reflect.Type{
 		reflect.TypeFor[ConfigService](),
@@ -22,6 +26,8 @@ func TestFrontendServicePackageMatchesRuntimeBindings(t *testing.T) {
 		reflect.TypeFor[ProjectionService](),
 	}
 	for _, service := range services {
-		if service.PkgPath() != frontendPackage { t.Errorf("%s is registered in %q; frontend calls %q", service.Name(), service.PkgPath(), frontendPackage) }
+		if service.PkgPath() != frontendPackage {
+			t.Errorf("%s is registered in %q; frontend calls %q", service.Name(), service.PkgPath(), frontendPackage)
+		}
 	}
 }

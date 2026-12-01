@@ -12,15 +12,15 @@ const SampleRate = 16000
 // Config selects the model and the endpoint detection thresholds, in seconds.
 type Config struct {
 	Model                   string  `json:"model"`
-	Rule1MinTrailingSilence  float32 `json:"rule1MinTrailingSilence"`
-	Rule2MinTrailingSilence  float32 `json:"rule2MinTrailingSilence"`
-	Rule3MinUtteranceLength  float32 `json:"rule3MinUtteranceLength"`
+	Rule1MinTrailingSilence float32 `json:"rule1MinTrailingSilence"`
+	Rule2MinTrailingSilence float32 `json:"rule2MinTrailingSilence"`
+	Rule3MinUtteranceLength float32 `json:"rule3MinUtteranceLength"`
 }
 
 // DefaultConfig supplies the portable application's initial Italian model.
 func DefaultConfig() Config {
 	return Config{
-		Model: "64",
+		Model:                   "64",
 		Rule1MinTrailingSilence: 0.25,
 		Rule2MinTrailingSilence: 0.125,
 		Rule3MinUtteranceLength: 10,

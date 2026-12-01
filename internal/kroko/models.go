@@ -20,27 +20,27 @@ const maxModelBytes = 512 << 20
 
 // Model identifies a supported Kroko archive and its verification metadata.
 type Model struct {
-	ID string `json:"id"`
+	ID       string `json:"id"`
 	Language string `json:"language"`
-	Label string `json:"label"`
-	Pro bool `json:"pro"`
+	Label    string `json:"label"`
+	Pro      bool   `json:"pro"`
 	checksum string
 }
 
 var communityChecksums = map[string]string{
 	"Kroko-DE-Community-128-L-Streaming-001.data": "8d39babf998aba69446b1c1e3ac780bf5f90887ad95b0d60eb4bd79d63998462",
-	"Kroko-DE-Community-64-L-Streaming-001.data": "0013d4b3e1216b4e0c15f18f345aa58ca8bb2cdbeff7a7d55a513f6b400862a5",
+	"Kroko-DE-Community-64-L-Streaming-001.data":  "0013d4b3e1216b4e0c15f18f345aa58ca8bb2cdbeff7a7d55a513f6b400862a5",
 	"Kroko-EN-Community-128-L-Streaming-001.data": "095f7ea4bd879b4308b6b6a4db47e3993c38f863a593fa61fd5586798e514fc1",
-	"Kroko-EN-Community-64-L-Streaming-001.data": "59a1e64cfbe33d35096f69056c484f02778a5d2c0c95016d3e2948588fc72e9c",
+	"Kroko-EN-Community-64-L-Streaming-001.data":  "59a1e64cfbe33d35096f69056c484f02778a5d2c0c95016d3e2948588fc72e9c",
 	"Kroko-ES-Community-128-L-Streaming-001.data": "948747a3da9306f2b7e129620461adf41dccf0487575c8897f065d54d23ad015",
-	"Kroko-ES-Community-64-L-Streaming-001.data": "7b28a828ce99c8053fc6d1d44acb9ff7f2597ae878b565a2609337170ac1f240",
+	"Kroko-ES-Community-64-L-Streaming-001.data":  "7b28a828ce99c8053fc6d1d44acb9ff7f2597ae878b565a2609337170ac1f240",
 	"Kroko-FR-Community-128-L-Streaming-001.data": "40e7a7b949f4ea44d00ae6206023407eaaab9fd04835503ec6d54f99635ce82f",
-	"Kroko-FR-Community-64-L-Streaming-001.data": "1af97abc84f28c6765e50d62307d1ac477b50e7fc2e62d6704d6288e7c863d80",
+	"Kroko-FR-Community-64-L-Streaming-001.data":  "1af97abc84f28c6765e50d62307d1ac477b50e7fc2e62d6704d6288e7c863d80",
 	"Kroko-IT-Community-128-L-Streaming-001.data": "5ca623167ca622f2cf4b2f2eecf4442024f7a1ddf98555491424d51c9b5a18d5",
-	"Kroko-IT-Community-64-L-Streaming-001.data": "e74cd91f89970639476353cfb7ba5044da10e36d8fb99c3a7a41c8b7c253726d",
+	"Kroko-IT-Community-64-L-Streaming-001.data":  "e74cd91f89970639476353cfb7ba5044da10e36d8fb99c3a7a41c8b7c253726d",
 	"Kroko-PT-Community-128-L-Streaming-001.data": "ae56d9fb9ade6363f11848b5e17126fe272c10e2d0c8a894a2bca8c66c3448be",
-	"Kroko-PT-Community-64-L-Streaming-001.data": "36c4a92f25c9243cbd8f007cfc624b09986debf2919a1e397891e62e063d0e61",
-	"Kroko-SV-Community-64-L-Streaming-001.data": "e987a6909225c7fe939f75dcfbce8f387bd607b1da6849b5f4f6b2cde44afa6d",
+	"Kroko-PT-Community-64-L-Streaming-001.data":  "36c4a92f25c9243cbd8f007cfc624b09986debf2919a1e397891e62e063d0e61",
+	"Kroko-SV-Community-64-L-Streaming-001.data":  "e987a6909225c7fe939f75dcfbce8f387bd607b1da6849b5f4f6b2cde44afa6d",
 }
 
 var languages = []struct{ Code, Name string }{
@@ -117,7 +117,7 @@ func (model Model) Cached(base string) bool {
 		return validModelHeader(path, true) == nil
 	}
 	var record struct {
-		Size int64
+		Size   int64
 		SHA256 string
 	}
 	raw, err := os.ReadFile(path + ".verified")
@@ -129,15 +129,25 @@ func (model Model) Cached(base string) bool {
 // validModelHeader bounds header allocation and verifies the archive license.
 func validModelHeader(path string, pro bool) error {
 	file, err := os.Open(path)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	defer file.Close()
 	var length uint32
-	if err := binary.Read(file, binary.LittleEndian, &length); err != nil { return err }
-	if length == 0 || length > 1<<20 { return errors.New("invalid Kroko header") }
+	if err := binary.Read(file, binary.LittleEndian, &length); err != nil {
+		return err
+	}
+	if length == 0 || length > 1<<20 {
+		return errors.New("invalid Kroko header")
+	}
 	raw := make([]byte, length)
-	if _, err := io.ReadFull(file, raw); err != nil { return err }
+	if _, err := io.ReadFull(file, raw); err != nil {
+		return err
+	}
 	var header map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &header); err != nil { return err }
+	if err := json.Unmarshal(raw, &header); err != nil {
+		return err
+	}
 	free := string(header["free"])
 	if free != fmt.Sprint(!pro) && free != fmt.Sprintf("%q", fmt.Sprint(!pro)) {
 		return errors.New("unexpected Kroko model license in header")
@@ -148,17 +158,31 @@ func validModelHeader(path string, pro bool) error {
 // DownloadModel publishes an archive only after its size, checksum and license
 // header have been verified. Cancellation leaves the previous cache untouched.
 func DownloadModel(ctx context.Context, client *http.Client, url, path string, model Model, progress func(int64, int64)) error {
-	if progress == nil { progress = func(int64, int64) {} }
-	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil { return err }
+	if progress == nil {
+		progress = func(int64, int64) {}
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return err
+	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	response, err := client.Do(request)
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK { return fmt.Errorf("model download: HTTP %d", response.StatusCode) }
-	if response.ContentLength > maxModelBytes { return errors.New("Kroko model exceeds the size limit") }
+	if response.StatusCode != http.StatusOK {
+		return fmt.Errorf("model download: HTTP %d", response.StatusCode)
+	}
+	if response.ContentLength > maxModelBytes {
+		return errors.New("Kroko model exceeds the size limit")
+	}
 	file, err := os.CreateTemp(filepath.Dir(path), ".kroko-*.download")
-	if err != nil { return err }
+	if err != nil {
+		return err
+	}
 	defer os.Remove(file.Name())
 	defer file.Close()
 
@@ -172,15 +196,23 @@ func DownloadModel(ctx context.Context, client *http.Client, url, path string, m
 		n, readErr := response.Body.Read(buffer)
 		if n > 0 {
 			count += int64(n)
-			if count > maxModelBytes { return errors.New("Kroko model exceeds the size limit") }
-			if _, err := writer.Write(buffer[:n]); err != nil { return err }
+			if count > maxModelBytes {
+				return errors.New("Kroko model exceeds the size limit")
+			}
+			if _, err := writer.Write(buffer[:n]); err != nil {
+				return err
+			}
 			if time.Since(last) >= 500*time.Millisecond {
 				progress(count, response.ContentLength)
 				last = time.Now()
 			}
 		}
-		if readErr == io.EOF { break }
-		if readErr != nil { return readErr }
+		if readErr == io.EOF {
+			break
+		}
+		if readErr != nil {
+			return readErr
+		}
 	}
 	if count == 0 || response.ContentLength >= 0 && count != response.ContentLength {
 		return errors.New("incomplete Kroko model download")
@@ -189,12 +221,25 @@ func DownloadModel(ctx context.Context, client *http.Client, url, path string, m
 	if model.checksum != "" && sum != model.checksum {
 		return errors.New("Kroko model SHA-256 mismatch")
 	}
-	if err := file.Close(); err != nil { return err }
-	if err := validModelHeader(file.Name(), model.Pro); err != nil { return err }
-	if err := ctx.Err(); err != nil { return err }
-	if err := os.Rename(file.Name(), path); err != nil { return err }
-	marker, _ := json.Marshal(struct { Size int64; SHA256 string }{count, sum})
-	if err := os.WriteFile(path+".verified", marker, 0600); err != nil { return err }
+	if err := file.Close(); err != nil {
+		return err
+	}
+	if err := validModelHeader(file.Name(), model.Pro); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := os.Rename(file.Name(), path); err != nil {
+		return err
+	}
+	marker, _ := json.Marshal(struct {
+		Size   int64
+		SHA256 string
+	}{count, sum})
+	if err := os.WriteFile(path+".verified", marker, 0600); err != nil {
+		return err
+	}
 	progress(count, count)
 	return nil
 }
