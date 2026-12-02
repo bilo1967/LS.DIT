@@ -85,7 +85,7 @@ func registerKrokoStream(app *application.App, config *ConfigService, diagnostic
 		base := config.store.BaseDir()
 		words, err := hotwords.Load()
 		if err != nil {
-			hotwords.failed(err)
+			hotwords.failed(model.ID, err)
 			report("Configurazione hotwords", err)
 			return
 		}
@@ -101,7 +101,7 @@ func registerKrokoStream(app *application.App, config *ConfigService, diagnostic
 				func(bytes, total int64) { progress("progress", bytes) })
 			if err != nil {
 				if conn.Context().Err() == nil {
-					hotwords.failed(err)
+					hotwords.failed(model.ID, err)
 				}
 				report("Download Kroko", err)
 				return
@@ -114,7 +114,7 @@ func registerKrokoStream(app *application.App, config *ConfigService, diagnostic
 		process, err := kroko.StartProcess(conn.Context(), base, model, settings, key, words)
 		if err != nil {
 			if conn.Context().Err() == nil {
-				hotwords.failed(err)
+				hotwords.failed(model.ID, err)
 			}
 			report("Avvio Kroko", err)
 			return

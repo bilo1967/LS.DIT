@@ -161,10 +161,10 @@ func (s *HotWordsService) ready(status kroko.HotWordsStatus) {
 }
 
 // failed records a startup error without leaving a stale successful confirmation.
-func (s *HotWordsService) failed(err error) {
+func (s *HotWordsService) failed(model string, err error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.status.Mode, s.status.Error = "error", err.Error()
+	s.status = kroko.HotWordsStatus{Model: model, Mode: "error", Error: err.Error()}
 }
 
 // end keeps the last report for inspection and marks it as belonging to a stopped session.

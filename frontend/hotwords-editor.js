@@ -4,6 +4,17 @@ import { callService } from "./backend.js";
 const $ = id => document.getElementById(id);
 const invoke = (method, ...args) => callService("HotWordsService", method, ...args);
 const modelLabels = {"64": "Community 64-L", "128": "Community 128-L", pro32: "Pro 32-L"};
+const languageLabels = {IT: "Italiano", EN: "Inglese", ES: "Spagnolo", DE: "Tedesco", FR: "Francese",
+  PT: "Portoghese", JP: "Giapponese", BG: "Bulgaro", PL: "Polacco", SV: "Svedese"};
+
+// Runtime reports carry catalog filenames; render the language and model instead.
+function modelLabel(id) {
+  if (modelLabels[id]) return modelLabels[id];
+  const match = /^Kroko-([A-Z]{2})-(Community|Pro)-([1-9]\d*)-L-Streaming-(\d{3})\.data$/.exec(id);
+  if (!match) return String(id);
+  const [, language, tier, chunks, version] = match;
+  return `${languageLabels[language] || language} · ${tier} ${chunks}-L${tier === "Pro" ? " · " + version : ""}`;
+}
 
 // The persisted format is a UTF-8 list, with one word or short phrase per line.
 function phrases(text) {
@@ -98,7 +109,7 @@ export function initHotWords({ dialog }) {
     const status = state.status || {};
     const mode = status.mode || "inactive";
     if (status.model) {
-      const label = modelLabels[status.model] || status.model;
+      const label = modelLabel(status.model);
       textElement(target, "p", `${state.active ? "Modello attivo" : "Ultimo avvio"}: ${label}`);
     }
     const descriptions = {

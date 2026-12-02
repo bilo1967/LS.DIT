@@ -151,11 +151,12 @@ test("status failure does not block editing and diagnostics treat user text lite
   assert.equal(ui.elements.saveVoiceCommands.disabled, false);
   assert.match(ui.elements.hotWordsStatus.textContent, /Stato <non disponibile>/);
   ui.elements.cancelVoiceCommands.onclick();
-  const report = await setup({status: {model: "64", mode: "loaded", loaded: 3, vocabularySize: 650,
+  const report = await setup({status: {model: "Kroko-IT-Community-64-L-Streaming-001.data", mode: "loaded", loaded: 3, vocabularySize: 650,
     entries: [{phrase: "<img src=x onerror=alert(1)>", sequences: ["</code><script>bad()</script>"], error: "<errore>"}]}});
   await report.open();
   const text = report.elements.hotWordsStatus.textContent;
-  assert.match(text, /Ultimo avvio: Community 64-L/);
+  assert.match(text, /Ultimo avvio: Italiano · Community 64-L/);
+  assert.doesNotMatch(text, /Streaming-001\.data/);
   assert.match(text, /Riconoscimento fermo/);
   assert.match(text, /<img src=x onerror=alert\(1\)>/);
   assert.match(text, /<script>bad\(\)<\/script>/);
@@ -181,10 +182,11 @@ test("a delayed list load from a cancelled opening cannot replace a newer draft"
 
 test("pending status describes the active list separately from saved changes", async () => {
   const ui = await setup({getStatus: async () => ({active: true, pending: true,
-    status: {model: "pro32", mode: "loaded", loaded: 5}})});
+    status: {model: "Kroko-IT-Pro-32-L-Streaming-001.data", mode: "loaded", loaded: 5}})});
   await ui.open();
   assert.match(ui.elements.hotWordsNotice.textContent, /Modifiche salvate: interrompi e riavvia/);
   assert.match(ui.elements.hotWordsStatus.textContent, /lista già caricata.*modifiche salvate sono in attesa/);
+  assert.match(ui.elements.hotWordsStatus.textContent, /Modello attivo: Italiano · Pro 32-L · 001/);
   ui.elements.voiceCommandsTab.onkeydown({key: "ArrowRight", preventDefault() {}});
   assert.equal(ui.elements.hotWordsPanel.hidden, false);
   assert.equal(ui.elements.voiceCommandsPanel.hidden, true);
