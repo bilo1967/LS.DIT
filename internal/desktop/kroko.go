@@ -50,7 +50,7 @@ func acquireRecognition(ctx context.Context, slot chan struct{}) error {
 
 // registerKrokoStream adapts Wails to the shared Community/Pro loader. Runtime
 // processes last for one recognition session; only licensed models receive a key.
-func registerKrokoStream(app *application.App, config *ConfigService, diagnostics *KrokoDiagnosticsService) {
+func registerKrokoStream(app *application.App, config *ConfigService, diagnostics *KrokoDiagnosticsService, hotwords *HotWordsService) {
 	slot := make(chan struct{}, 1)
 	client := &http.Client{Timeout: 20 * time.Minute}
 	app.HandleStream("kroko-audio", func(conn *application.StreamConn) {
@@ -83,6 +83,14 @@ func registerKrokoStream(app *application.App, config *ConfigService, diagnostic
 			}
 		}
 		base := config.store.BaseDir()
+		words, err := hotwords.Load()
+		if err != nil {
+			hotwords.failed(err)
+			report("Configurazione hotwords", err)
+			return
+		}
+		hotwords.begin(model.ID, words)
+		defer hotwords.end()
 		start := time.Now()
 		progress := func(phase string, bytes int64) {
 			_ = conn.SendJSON(map[string]any{"type": "download", "phase": phase, "model": model.Label, "bytes": bytes})
@@ -92,6 +100,9 @@ func registerKrokoStream(app *application.App, config *ConfigService, diagnostic
 			err = kroko.DownloadModel(conn.Context(), client, model.URL(), model.Path(base), model,
 				func(bytes, total int64) { progress("progress", bytes) })
 			if err != nil {
+				if conn.Context().Err() == nil {
+					hotwords.failed(err)
+				}
 				report("Download Kroko", err)
 				return
 			}
@@ -100,12 +111,16 @@ func registerKrokoStream(app *application.App, config *ConfigService, diagnostic
 			progress("cached", 0)
 		}
 		progress("starting", 0)
-		process, err := kroko.StartProcess(conn.Context(), base, model, settings, key)
+		process, err := kroko.StartProcess(conn.Context(), base, model, settings, key, words)
 		if err != nil {
+			if conn.Context().Err() == nil {
+				hotwords.failed(err)
+			}
 			report("Avvio Kroko", err)
 			return
 		}
 		defer process.Close()
+		hotwords.ready(process.HotWordsStatus())
 		progress("connected", 0)
 		if err := kroko.RunAudio(conn, process, model, time.Since(start).Milliseconds(), kroko.Diagnostics{
 			Record: diagnostics.record, FinalSegment: diagnostics.finalSegment,

@@ -1,0 +1,204 @@
+// Exercise the real combined editor against persisted settings and decoder state.
+import {readFileSync} from "node:fs";
+import {test} from "node:test";
+import assert from "node:assert/strict";
+
+const source = path => readFileSync(new URL(path, import.meta.url), "utf8");
+const asModule = text => "data:text/javascript;base64," + Buffer.from(text).toString("base64");
+const backend = asModule(source("../frontend/backend.js").replace('import { Call } from "/wails/runtime.js";',
+  "const Call = {ByName:(...args)=>globalThis.__voiceEditorCall(...args)};"));
+const format = asModule(source("../frontend/voice-format.js"));
+const hotwords = asModule(source("../frontend/hotwords-editor.js").replace('"./backend.js"', JSON.stringify(backend)));
+const {initVoiceCommands} = await import(asModule(source("../frontend/voice-commands.js")
+  .replace('"./backend.js"', JSON.stringify(backend))
+  .replace('"./voice-format.js"', JSON.stringify(format))
+  .replace('"./hotwords-editor.js"', JSON.stringify(hotwords))));
+
+// Small DOM surface for editable rows, dialog lifetime and safe text rendering.
+class Element {
+  constructor(tag = "div") {
+    this.tagName = tag;
+    this.children = [];
+    this.value = "";
+    this.hidden = false;
+    this.disabled = false;
+    this.open = false;
+    this.attributes = {};
+    this.listeners = {};
+    this.classes = new Set();
+    this.classList = {toggle: (name, enabled) => enabled ? this.classes.add(name) : this.classes.delete(name)};
+  }
+  get firstElementChild() { return this.children[0]; }
+  get textContent() { return (this.text || "") + this.children.map(child => child.textContent).join(" "); }
+  set textContent(value) { this.text = String(value); this.children = []; }
+  set innerHTML(value) { assert.fail("user text must never be rendered as HTML: " + value); }
+  append(...children) { for (const child of children) { child.parent = this; this.children.push(child); } }
+  replaceChildren(...children) { this.children = []; this.text = ""; this.append(...children); }
+  remove() { this.parent.children = this.parent.children.filter(child => child !== this); }
+  setAttribute(name, value) { this.attributes[name] = value; }
+  addEventListener(name, fn) { this.listeners[name] = fn; }
+  focus() { this.focused = true; }
+  scrollIntoView() {}
+  showModal() { this.open = true; }
+  close() { this.open = false; this.listeners.close?.(); }
+}
+
+// Native calls never expose a recognizer restart API to this controller.
+async function setup({words = "Università di Bologna\nDIT", active = false, status,
+  loadWords, saveWords, getStatus} = {}) {
+  const elements = {};
+  globalThis.document = {
+    getElementById: id => elements[id] ||= new Element(),
+    createElement: tag => new Element(tag)
+  };
+  const persisted = {commands: [{t: "a capo", r: "\n"}, {t: "barra", r: "\\"}], words: {text: words, boost: 1.5}};
+  const calls = [];
+  const logs = [];
+  let pending = false;
+  const state = () => ({active, pending, status: status || {mode: active ? "loaded" : "inactive", loaded: 2}});
+  globalThis.__voiceEditorCall = async (name, value) => {
+    const method = name.split(".").slice(-2).join(".");
+    calls.push([method, structuredClone(value)]);
+    if (method === "VoiceCommandsService.Load") return structuredClone(persisted.commands);
+    if (method === "VoiceCommandsService.Save") { persisted.commands = structuredClone(value); return; }
+    if (method === "HotWordsService.Load") return loadWords ? loadWords() : structuredClone(persisted.words);
+    if (method === "HotWordsService.Status") return getStatus ? getStatus() : state();
+    if (method === "HotWordsService.Save") {
+      await saveWords?.(value);
+      pending = active && JSON.stringify(value) !== JSON.stringify(persisted.words);
+      persisted.words = structuredClone(value);
+      return state();
+    }
+    assert.fail("unexpected native operation: " + method);
+  };
+  const controller = await initVoiceCommands({log: (...entry) => logs.push(entry)});
+  const open = () => elements.openVoiceCommands.onclick();
+  const submit = () => elements.voiceCommandsForm.onsubmit({preventDefault() {}});
+  return {controller, elements, persisted, calls, logs, open, submit};
+}
+
+test("Clear all is a draft change, Cancel restores it, and Save disables hotwords only", async () => {
+  const ui = await setup({active: true});
+  await ui.open();
+  ui.elements.hotWordsTab.onclick();
+  ui.elements.clearHotWords.onclick();
+  assert.equal(ui.elements.hotWordsRows.children.length, 0);
+  assert.equal(ui.elements.hotWordsEmpty.hidden, false);
+  assert.equal(ui.elements.voiceCommandsRows.children.length, 2);
+  assert.equal(ui.calls.some(([name]) => name.endsWith(".Save")), false);
+  ui.elements.cancelVoiceCommands.onclick();
+  await ui.open();
+  assert.equal(ui.elements.hotWordsRows.children.length, 2);
+  ui.elements.clearHotWords.onclick();
+  await ui.submit();
+  assert.equal(ui.persisted.words.text, "");
+  assert.deepEqual(ui.persisted.commands, [{t: "a capo", r: "\n"}, {t: "barra", r: "\\"}]);
+  assert.equal(ui.elements.voiceCommandsDialog.open, false);
+  assert.match(ui.logs.at(-1)[0], /interrompi e riavvia/);
+  assert.equal(ui.calls.some(([name]) => /Restart|Reload|Stop|Start/.test(name)), false);
+});
+
+test("rows preserve accents and case, serialize one phrase per line, and keep voice escapes", async () => {
+  const ui = await setup({words: ""});
+  await ui.open();
+  ui.elements.addHotWord.onclick();
+  ui.elements.hotWordsRows.firstElementChild.firstElementChild.value = "  Gabriele Carioli  ";
+  ui.elements.addHotWord.onclick();
+  ui.elements.hotWordsRows.children[1].firstElementChild.value = "Università di Bologna";
+  ui.elements.addHotWord.onclick();
+  ui.elements.hotWordsBoost.value = "2.7";
+  ui.elements.hotWordsBoost.oninput();
+  assert.equal(ui.elements.hotWordsBoostValue.textContent, "2,7");
+  assert.match(ui.elements.hotWordsNotice.textContent, /non salvate/);
+  ui.elements.voiceCommandsRows.children[0].children[1].value = "\\n\\n";
+  ui.elements.voiceCommandsRows.children[1].children[1].value = "\\\\n";
+  await ui.submit();
+  assert.deepEqual(ui.persisted.words, {text: "Gabriele Carioli\nUniversità di Bologna", boost: 2.7});
+  assert.deepEqual(ui.persisted.commands, [{t: "a capo", r: "\n\n"}, {t: "barra", r: "\\n"}]);
+});
+
+test("a failed hotword save keeps the draft open and permits retry without losing commands", async () => {
+  let fail = true;
+  const ui = await setup({saveWords: async () => { if (fail) throw new Error("Disco non disponibile"); }});
+  await ui.open();
+  ui.elements.voiceCommandsRows.children[0].children[1].value = "\\n\\n";
+  ui.elements.clearHotWords.onclick();
+  await ui.submit();
+  assert.equal(ui.elements.voiceCommandsDialog.open, true);
+  assert.equal(ui.elements.hotWordsRows.children.length, 0);
+  assert.equal(ui.persisted.words.text, "Università di Bologna\nDIT");
+  assert.equal(ui.controller.get()[0].r, "\n\n");
+  assert.match(ui.elements.voiceCommandsError.textContent, /Comandi vocali salvati.*Hotwords non salvate.*Disco/);
+  fail = false;
+  await ui.submit();
+  assert.equal(ui.persisted.words.text, "");
+  assert.equal(ui.elements.voiceCommandsDialog.open, false);
+});
+
+test("a list load failure cannot silently overwrite saved hotwords", async () => {
+  const ui = await setup({loadWords: async () => { throw new Error("Configurazione illeggibile"); }});
+  await ui.open();
+  assert.equal(ui.elements.saveVoiceCommands.disabled, true);
+  assert.match(ui.elements.voiceCommandsError.textContent, /Configurazione illeggibile/);
+  await ui.submit();
+  assert.equal(ui.calls.some(([name]) => name.endsWith(".Save")), false);
+  ui.elements.cancelVoiceCommands.onclick();
+});
+
+test("status failure does not block editing and diagnostics treat user text literally", async () => {
+  const ui = await setup({getStatus: async () => { throw new Error("Stato <non disponibile>"); }});
+  await ui.open();
+  assert.equal(ui.elements.saveVoiceCommands.disabled, false);
+  assert.match(ui.elements.hotWordsStatus.textContent, /Stato <non disponibile>/);
+  ui.elements.cancelVoiceCommands.onclick();
+  const report = await setup({status: {model: "64", mode: "loaded", loaded: 3, vocabularySize: 650,
+    entries: [{phrase: "<img src=x onerror=alert(1)>", sequences: ["</code><script>bad()</script>"], error: "<errore>"}]}});
+  await report.open();
+  const text = report.elements.hotWordsStatus.textContent;
+  assert.match(text, /Ultimo avvio: Community 64-L/);
+  assert.match(text, /Riconoscimento fermo/);
+  assert.match(text, /<img src=x onerror=alert\(1\)>/);
+  assert.match(text, /<script>bad\(\)<\/script>/);
+  report.elements.cancelVoiceCommands.onclick();
+});
+
+test("a delayed list load from a cancelled opening cannot replace a newer draft", async () => {
+  let resolveFirst;
+  let count = 0;
+  const ui = await setup({loadWords: () => ++count === 1
+    ? new Promise(resolve => { resolveFirst = resolve; })
+    : Promise.resolve({text: "Nuova conferenza", boost: 2})});
+  const first = ui.open();
+  ui.elements.cancelVoiceCommands.onclick();
+  await ui.open();
+  resolveFirst({text: "Vecchia conferenza", boost: 1.5});
+  await first;
+  assert.equal(ui.elements.hotWordsRows.firstElementChild.firstElementChild.value, "Nuova conferenza");
+  assert.equal(ui.elements.hotWordsBoostValue.textContent, "2");
+  assert.equal(ui.elements.saveVoiceCommands.disabled, false);
+  ui.elements.cancelVoiceCommands.onclick();
+});
+
+test("pending status describes the active list separately from saved changes", async () => {
+  const ui = await setup({getStatus: async () => ({active: true, pending: true,
+    status: {model: "pro32", mode: "loaded", loaded: 5}})});
+  await ui.open();
+  assert.match(ui.elements.hotWordsNotice.textContent, /Modifiche salvate: interrompi e riavvia/);
+  assert.match(ui.elements.hotWordsStatus.textContent, /lista già caricata.*modifiche salvate sono in attesa/);
+  ui.elements.voiceCommandsTab.onkeydown({key: "ArrowRight", preventDefault() {}});
+  assert.equal(ui.elements.hotWordsPanel.hidden, false);
+  assert.equal(ui.elements.voiceCommandsPanel.hidden, true);
+  assert.equal(ui.elements.hotWordsTab.attributes["aria-selected"], "true");
+  assert.equal(ui.elements.hotWordsTab.focused, true);
+  ui.elements.cancelVoiceCommands.onclick();
+});
+
+test("editor element references and accessible tab targets exist in HTML", () => {
+  const html = source("../frontend/index.html");
+  const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]));
+  for (const file of ["../frontend/voice-commands.js", "../frontend/hotwords-editor.js"]) {
+    const used = [...source(file).matchAll(/\$\("([^"]+)"\)/g)].map(match => match[1]);
+    assert.deepEqual(used.filter(id => !ids.has(id)), []);
+  }
+  for (const match of html.matchAll(/aria-controls="([^"]+)"/g)) assert.ok(ids.has(match[1]));
+});

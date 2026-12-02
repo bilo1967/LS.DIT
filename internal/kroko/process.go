@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -21,6 +22,7 @@ type Process struct {
 	address   string
 	done      chan struct{}
 	closeOnce sync.Once
+	hotWords  HotWordsStatus
 }
 
 // Close terminates the child and reaps it. Concurrent or repeated calls are safe.
@@ -36,16 +38,75 @@ func (p *Process) connect(ctx context.Context) (*websocket.Conn, error) {
 	return socket, err
 }
 
+// krokoCapabilities identifies the features supplied by the pinned hotword runtime.
+type krokoCapabilities struct {
+	exportTokens   bool
+	hotWordsReport bool
+}
+
+// readKrokoCapabilities also diagnoses an old runtime left in a portable folder.
+func readKrokoCapabilities(ctx context.Context, runtime string) krokoCapabilities {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	command := exec.CommandContext(ctx, runtime, "--help")
+	command.Dir = filepath.Dir(runtime)
+	hideConsole(command)
+	output, _ := command.CombinedOutput()
+	return krokoCapabilities{
+		exportTokens:   strings.Contains(string(output), "--export-tokens"),
+		hotWordsReport: strings.Contains(string(output), "--hotwords-report-file"),
+	}
+}
+
 // StartProcess launches the shared server and waits until its model is ready.
 // The process is also stopped when ctx is cancelled. Community models never
 // receive a key, even if a key was supplied by the caller.
-func StartProcess(ctx context.Context, base string, model Model, cfg Config, key string) (*Process, error) {
+func StartProcess(ctx context.Context, base string, model Model, cfg Config, key string, hotWords ...HotWords) (*Process, error) {
 	if err := cfg.Validate(); err != nil {
+		return nil, err
+	}
+	words := DefaultHotWords()
+	if len(hotWords) > 1 {
+		return nil, errors.New("expected one hotword configuration")
+	}
+	if len(hotWords) == 1 {
+		words = hotWords[0]
+	}
+	if err := words.Validate(); err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
 	binaryPath := filepath.Join(base, "kroko-pro", "kroko-onnx-online-websocket-server.exe")
 	if _, err := os.Stat(binaryPath); err != nil {
 		return nil, fmt.Errorf("local Kroko runtime: %w", err)
+	}
+	if model.Pro && key == "" {
+		return nil, errors.New("enter the Kroko Pro key in Settings")
+	}
+	if !model.Pro {
+		key = ""
+	}
+	capabilities := readKrokoCapabilities(ctx, binaryPath)
+	exporter := ""
+	if capabilities.exportTokens {
+		exporter = binaryPath
+	}
+	vocabulary, vocabularyErr := loadModelVocabulary(ctx, model, base, exporter, key)
+	status := HotWordsStatus{Model: model.ID, Mode: "off", VocabularySize: len(vocabulary)}
+	if vocabularyErr != nil {
+		status.VocabularyWarning = vocabularyErr.Error()
+	}
+	extra, report, expected, cleanup := prepareHotWords(filepath.Dir(model.Path(base)), words, vocabulary, capabilities.hotWordsReport, &status)
+	cleanupOnReturn := true
+	defer func() {
+		if cleanupOnReturn {
+			cleanup()
+		}
+	}()
+	if err := ctx.Err(); err != nil {
+		return nil, err
 	}
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -56,11 +117,9 @@ func StartProcess(ctx context.Context, base string, model Model, cfg Config, key
 	args := []string{fmt.Sprintf("--port=%d", port), "--model=" + model.Path(base)}
 	args = append(args, endpointArgs(cfg)...)
 	if model.Pro {
-		if key == "" {
-			return nil, errors.New("enter the Kroko Pro key in Settings")
-		}
-		args = append(args, "--key="+key)
+		args = append(args, "--key="+key, "--print-args=false")
 	}
+	args = append(args, extra...)
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -71,8 +130,10 @@ func StartProcess(ctx context.Context, base string, model Model, cfg Config, key
 		return nil, fmt.Errorf("starting local Kroko: %w", err)
 	}
 	process := &Process{command: command, address: fmt.Sprintf("ws://127.0.0.1:%d", port), done: make(chan struct{})}
+	cleanupOnReturn = false
 	go func() {
 		_ = command.Wait()
+		cleanup()
 		close(process.done)
 	}()
 	waitCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
@@ -88,6 +149,10 @@ func StartProcess(ctx context.Context, base string, model Model, cfg Config, key
 				process.Close()
 				return nil, err
 			}
+			if report != "" {
+				confirmHotWords(report, expected, &status)
+			}
+			process.hotWords = status
 			return process, nil
 		}
 		select {

@@ -36,7 +36,7 @@ func (s *Store) BaseDir() string { return s.base }
 // ConfigPath accepts only application-owned filenames, including the private key.
 func (s *Store) ConfigPath(name string) (string, error) {
 	switch name {
-	case "signaling.json", "preferences.json", "voice-commands.json", "kroko.json", "kroko-pro.key":
+	case "signaling.json", "preferences.json", "voice-commands.json", "kroko.json", "kroko-pro.key", "hotwords.json", "hotwords-list.txt":
 		return filepath.Join(s.base, "config", name), nil
 	default:
 		return "", fmt.Errorf("unsupported config filename: %s", name)

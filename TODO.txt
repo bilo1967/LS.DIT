@@ -7,6 +7,10 @@ Attività aperte
 - Verificare sul campo Community 64/128 e Pro 32 con il runtime unificato,
   usando i microfoni e le reti di destinazione; includere avvio/stop,
   cambio modello, perdita del dispositivo e sessioni prolungate.
+- Misurare l'efficacia delle hotword su nomi ed espressioni reali,
+  confrontando la stessa lista con e senza bias. Verificare la prima
+  estrazione del vocabolario Pro e l'uso dei valori salvati al riavvio;
+  eventuali miglioramenti della tokenizzazione restano una fase successiva.
 - Completare le prove di proiezione: tema chiaro/scuro, trasparenza
   0/50/100%, cornice nativa, riapertura e passaggio tra video e testo.
 - Valutare il salvataggio della geometria soltanto alla chiusura
@@ -27,6 +31,11 @@ Attività aperte
 Cambiamenti significativi
 -------------------------
 
+- Hotword Kroko: editor a due schede con lista per righe e bias globale,
+  cache del vocabolario Community/Pro e report del decoder. Le modifiche
+  salvate si applicano al prossimo avvio del riconoscimento; sospendere
+  l'invio non ricarica il modello. Runtime hotword importato da DIT.tafono
+  con checksum fissato e smoke test Community reale nella CI Windows.
 - Revisione del codice: backend organizzato in desktop, kroko e portable;
   accesso ai file e binding centralizzati, rimossi percorso Web Speech e
   preparazione ONNX non più utilizzati. Il registro mostra il suffisso

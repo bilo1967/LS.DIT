@@ -29,11 +29,13 @@ func Run(assets fs.FS, buildNumber string) error {
 
 	config := &ConfigService{store: store}
 	diagnostics := &KrokoDiagnosticsService{store: store}
+	hotwords := &HotWordsService{store: store}
 	app := application.New(application.Options{
 		Name: "LS.DIT",
 		Services: []application.Service{
 			application.NewService(config),
 			application.NewService(&VoiceCommandsService{store: store}),
+			application.NewService(hotwords),
 			application.NewService(diagnostics),
 			application.NewService(&LogService{store: store}),
 			application.NewService(&FrontendDiagnosticsService{store: store}),
@@ -42,7 +44,7 @@ func Run(assets fs.FS, buildNumber string) error {
 			Handler: application.AssetFileServerFS(content),
 		},
 	})
-	registerKrokoStream(app, config, diagnostics)
+	registerKrokoStream(app, config, diagnostics, hotwords)
 	projection := &ProjectionService{app: app, config: config, buildNumber: buildNumber}
 	app.RegisterService(application.NewService(projection))
 

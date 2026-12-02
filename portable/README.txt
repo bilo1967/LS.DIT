@@ -68,6 +68,31 @@ il testo. Il cambio di modello vale dal successivo avvio del
 riconoscimento. Cuffie e ingresso della Sala si possono cambiare
 anche durante la sessione.
 
+HOTWORDS
+--------
+
+La finestra Comandi vocali e hotwords contiene due schede. Hotwords
+permette di favorire nomi, sigle o brevi espressioni durante il
+riconoscimento Kroko, con una voce per riga.
+
++ Aggiungi inserisce una riga; Elimina rimuove la relativa voce;
+Cancella tutte svuota la lista in corso di editing. Solo Salva e chiudi
+conserva le modifiche di entrambe le schede. Annulla le scarta.
+Il Bias vale per l'intera lista: da 0,1 a 10, passo 0,1, inizialmente
+1,5. Una lista vuota disattiva le hotword.
+
+Se il riconoscimento è attivo, salvare non lo riavvia. Per applicare
+le modifiche premere Interrompi riconoscimento e poi Avvia riconoscimento.
+Sospendi invio mantiene il motore attivo e non ricarica le hotword.
+Stato modello distingue le modifiche in attesa dal report del processo
+attivo o dell'ultimo avvio; mostra sequenze caricate e parole non
+rappresentabili. Il bias aiuta il decoder ma non garantisce il risultato.
+
+Al primo avvio viene preparato un file .data.vocabulary.json accanto
+al modello; contiene il vocabolario per generare le sequenze di token.
+Per Pro l'esportazione usa la chiave già inserita. La cache viene
+riutilizzata negli avvii successivi.
+
 PROIEZIONE
 ----------
 
@@ -93,8 +118,9 @@ trasmessa; Interrompi ferma il video mantenendo chat e audio.
 CONFIGURAZIONE
 --------------
 
-I file si trovano in config accanto a LS.DIT.exe. Quelli mancanti
-vengono creati all'avvio; quelli presenti vengono conservati.
+I file si trovano in config accanto a LS.DIT.exe. Le configurazioni
+di base mancanti vengono create all'avvio; quelle presenti vengono
+conservate. I file delle hotword sono creati al primo salvataggio.
 
 config\signaling.json
   PeerJS (host, port, path, secure) e server ICE/STUN/TURN (iceServers).
@@ -113,6 +139,13 @@ config\preferences.json
 config\voice-commands.json
   Array di oggetti con t (espressione pronunciata) e r (sostituzione).
   Esempio: {"t":"punto fermo","r":". "}
+
+config\hotwords-list.txt
+  Lista UTF-8, una parola o breve espressione per riga.
+
+config\hotwords.json
+  Bias globale, per esempio {"boost":1.5}.
+  Senza questi due file vengono usati lista vuota e bias 1,5.
 
 config\kroko.json
   {
@@ -143,7 +176,7 @@ Pulisci svuota solo il registro in memoria.
 Per salvare gli eventi creare logs accanto all'eseguibile. Ogni
 ruolo/sessione usa un file YYYYMMDD-HHMMSS-interpreter.log o -room.log.
 
-Errori JavaScript (anche durante l'avvio): debug\\js-errors.log.
+Errori JavaScript (anche durante l'avvio): debug\js-errors.log.
 La cartella debug viene creata automaticamente al primo errore JS.
 Il registro include messaggi console.error, eccezioni e promise non gestite.
 
@@ -155,7 +188,9 @@ Per la diagnostica Kroko creare debug accanto all'eseguibile:
   Gli snapshot outgoing contengono intenzionalmente tutto il testo
   condiviso, così la Sala può applicare anche correzioni precedenti.
 
-LS.DIT non crea logs e debug automaticamente. I file di debug vengono
+LS.DIT non crea logs automaticamente. La cartella debug viene creata
+soltanto quando occorre registrare un errore JavaScript; per la
+diagnostica Kroko la cartella deve già esistere. I file di debug vengono
 accodati tra sessioni; rinominarli prima di una prova per separarla.
 Non vengono registrati campioni audio. Per disabilitare la raccolta,
 chiudere l'applicazione e rimuovere o rinominare le cartelle.
@@ -187,5 +222,6 @@ RIFERIMENTI
 Kroko: https://kroko.ai/
 Modelli Community: https://huggingface.co/Banafo/Kroko-ASR
 Runtime: https://github.com/kroko-ai/kroko-onnx
+Build runtime hotword: https://github.com/bilo1967/DIT.tafono/releases/tag/kroko-pro-1.12.9-hotwords-724f9d99a9f6
 Attribuzioni: licenses\KROKO-ATTRIBUTION.txt
 Guida tecnica e test: https://github.com/bilo1967/LS.DIT

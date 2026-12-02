@@ -27,20 +27,20 @@ La generazione delle risorse usa `winres/winres.json` e le icone nelle diverse r
 
 | Area | Verifica automatica |
 | --- | --- |
-| `internal/desktop/` | Configurazione, comandi vocali e diagnostica |
-| `internal/kroko/` | Configurazione del motore, modelli, downloader e protocollo audio |
+| `internal/desktop/` | Configurazione, comandi vocali, salvataggio e stato delle hotword, diagnostica |
+| `internal/kroko/` | Configurazione del motore, modelli, vocabolario e tokenizzazione delle hotword, downloader e protocollo audio |
 | `internal/portable/` | Percorsi portatili e lettura/scrittura dei file |
-| `tests/` | Assemblaggio sottotitoli, log, ciclo del riconoscitore, comandi vocali e proiezione |
+| `tests/` | Assemblaggio sottotitoli, log, ciclo del riconoscitore, editor comandi vocali/hotword e proiezione |
 
-I test senza dispositivi non dimostrano il funzionamento di microfoni, WebView2, runtime nativo e reti reali. Lo smoke test Kroko è facoltativo e usa un pacchetto portatile preparato:
+I test unitari senza dispositivi non dimostrano il funzionamento di microfoni, WebView2 e reti reali. Dopo l'estrazione del runtime, la CI esegue anche `TestCommunityRuntime` e `TestCommunityHotWordsRuntime` con il modello Community reale. Per ripeterli su Windows con un pacchetto portatile preparato:
 
 ```powershell
 $env:LSDIT_KROKO_SMOKE = 'C:\percorso\LS.DIT'
-go test ./internal/kroko -run TestCommunityRuntime -v
+go test ./internal/kroko -count=1 -timeout 10m -run '^(TestCommunityRuntime|TestCommunityHotWordsRuntime)$' -v
 Remove-Item Env:LSDIT_KROKO_SMOKE
 ```
 
-Richiede Windows, il runtime e il modello Community; può scaricare il modello se assente. Controlla l'avvio senza chiave e lo scambio audio/terminazione, senza verificare la qualità della trascrizione parlata.
+Richiedono Windows e il runtime hotword; scaricano il modello Community se assente. Controllano avvio senza chiave, scambio audio/terminazione, cache del vocabolario, sequenze generate e conferma del decoder per la hotword `Giuseppe`. Non misurano la qualità della trascrizione parlata. In CI il modello e la cache dei test vengono rimossi da `dist/` prima dell'upload; il pacchetto resta senza pesi. Questi test vengono saltati quando `LSDIT_KROKO_SMOKE` non è impostata.
 
 ## Sessione su due postazioni
 
@@ -65,9 +65,18 @@ Ripetere su reti differenti e, dove necessario, con TURN. Il PIN è un identific
 5. Interrompere e riprendere il riconoscimento, poi cambiare microfono. Non devono comparire risultati o errori appartenenti a uno stream già chiuso.
 6. Durante **Sospendi invio**, pronunciare una frase; dopo **Riprendi invio**, pronunciarne un'altra. La frase sospesa deve restare esclusa dai sottotitoli della Sala.
 7. Premere **Pulisci sottotitoli**: il testo della Sala deve svuotarsi; quello successivo deve apparire senza riaprire la sessione.
-8. Provare **Copia** e **Pulisci** del registro. Con `logs/` e `debug/` assenti non devono essere creati file di log. Con le cartelle presenti controllare i file descritti in [configuration.md](docs/configuration.md).
+8. Provare **Copia** e **Pulisci** del registro. Con `logs/` e `debug/` assenti non devono essere creati log operativi o diagnostici Kroko. Fa eccezione `debug/js-errors.log`, creato automaticamente in caso di errori JavaScript. Con le cartelle presenti controllare i file descritti in [configuration.md](docs/configuration.md).
 
 Per i problemi di trascrizione confrontare i segmenti grezzi in `debug/kroko-final-segments.txt` con gli eventi `asr-final` e `outgoing` del JSONL. Gli snapshot `outgoing` sono cumulativi per protocollo: la loro dimensione non indica una duplicazione nel registro visibile.
+
+## Hotwords
+
+1. Nell'Interprete aprire **Comandi vocali e hotwords** e passare tra le due schede. Aggiungere nomi ed espressioni nelle righe, cambiare bias, provare **Elimina** e **Cancella tutte**, poi **Annulla**: alla riapertura devono ricomparire i valori salvati. Il pulsante **Salva e chiudi** deve salvare entrambe le schede, preservando gli escape dei comandi vocali.
+2. Salvare `Giuseppe` e bias 1,5, poi avviare Community 64-L. In **Stato modello** verificare vocabolario, sequenze generate e conferma del caricamento; accanto al modello deve comparire `.vocabulary.json`. Ripetere l'avvio con un modello già presente prima dell'aggiornamento: anche in questo caso deve essere preparata la cache del vocabolario.
+3. Durante il riconoscimento modificare lista o bias e salvare. Il microfono deve continuare a funzionare e il report attivo deve restare distinto dalle modifiche in attesa. **Sospendi invio/Riprendi invio** non deve applicarle. Interrompere e riavviare il riconoscimento: il nuovo stato deve corrispondere ai valori salvati, conservando sottotitoli, chat e collegamento.
+4. Cambiare modello e ripetere l'avvio; verificare che le sequenze provengano dal nuovo vocabolario. Ripetere con Pro 32-L e una chiave valida, verificando l'esportazione monouso dei token e il successivo riutilizzo della cache.
+5. Provare un'espressione non rappresentabile e controllare il relativo messaggio nello stato. **Cancella tutte**, seguito da salvataggio e riavvio del riconoscimento, deve disattivare le hotword. Dopo lo stop il report conservato deve essere indicato come ultimo avvio, non come decoder ancora attivo.
+6. Pronunciare un piccolo insieme ripetibile di nomi con e senza hotword. Annotare modello, lista e bias: il caricamento corretto delle sequenze non dimostra da solo un miglioramento del riconoscimento. Verificare anche la modalità esterna: Dragon, audio e video devono funzionare come prima.
 
 ## Proiezione
 

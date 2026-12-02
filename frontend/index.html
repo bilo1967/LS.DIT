@@ -68,14 +68,38 @@
   </main>
   <footer class="statusbar"><span id="statusText">Seleziona un ruolo per iniziare.</span><span id="statusRight">LS.DIT · WebRTC</span></footer>
 </div>
-<dialog id="voiceCommandsDialog" aria-label="Comandi vocali">
+<dialog id="voiceCommandsDialog" aria-label="Comandi vocali e hotwords">
   <form id="voiceCommandsForm">
-    <div class="dialog-header"><h2>Comandi vocali</h2><button type="button" id="cancelVoiceCommandsTop" class="subtle" aria-label="Chiudi comandi vocali">✕</button></div>
-    <p class="voice-help">Pronuncia un'espressione per sostituirla con testo, punteggiatura o ritorni a capo. Usa \\n per un ritorno a capo.</p>
-    <div class="voice-table-head"><span>Espressione pronunciata</span><span>Sostituzione</span><span></span></div>
-    <div id="voiceCommandsRows" class="voice-rows"></div>
-    <div class="voice-add"><button type="button" id="addVoiceCommand" class="secondary">+ Aggiungi comando</button></div>
-    <div class="dialog-footer"><p id="voiceCommandsError" class="error" role="alert"></p><div class="dialog-actions"><button type="button" id="cancelVoiceCommands" class="secondary">Annulla</button><button type="submit" class="primary">Salva e chiudi</button></div></div>
+    <div class="dialog-header"><h2>Comandi vocali e hotwords</h2><button type="button" id="cancelVoiceCommandsTop" class="subtle" aria-label="Chiudi editor">✕</button></div>
+    <div class="voice-tabs" role="tablist" aria-label="Personalizzazione del riconoscimento">
+      <button type="button" id="voiceCommandsTab" role="tab" aria-controls="voiceCommandsPanel" aria-selected="true">Comandi vocali</button>
+      <button type="button" id="hotWordsTab" role="tab" aria-controls="hotWordsPanel" aria-selected="false" tabindex="-1">Hotwords</button>
+    </div>
+    <section id="voiceCommandsPanel" class="voice-editor-panel" role="tabpanel" aria-labelledby="voiceCommandsTab">
+      <p class="voice-help">Pronuncia un'espressione per sostituirla con testo, punteggiatura o ritorni a capo. Usa <code>\n</code> per un ritorno a capo.</p>
+      <div class="voice-table-head"><span>Espressione pronunciata</span><span>Sostituzione</span><span></span></div>
+      <div id="voiceCommandsRows" class="voice-rows"></div>
+      <div class="voice-add"><button type="button" id="addVoiceCommand" class="secondary">+ Aggiungi comando</button></div>
+    </section>
+    <section id="hotWordsPanel" class="voice-editor-panel hotwords-editor" role="tabpanel" aria-labelledby="hotWordsTab" hidden>
+      <p class="voice-help">Inserisci nomi, sigle o brevi frasi da favorire nel riconoscimento Kroko, una voce per riga.</p>
+      <div class="hotwords-bias">
+        <div><label for="hotWordsBoost">Bias</label><output id="hotWordsBoostValue" for="hotWordsBoost">1,5</output></div>
+        <div class="hotwords-bias-slider"><span>0,1</span><input id="hotWordsBoost" type="range" min="0.1" max="10" step="0.1" value="1.5"><span>10</span></div>
+        <p>Un valore più alto dà maggiore priorità a tutte le voci.</p>
+      </div>
+      <div class="hotwords-list">
+        <p id="hotWordsEmpty" class="hint">Nessuna hotword. Aggiungi le voci utili per questa conferenza.</p>
+        <div id="hotWordsRows" aria-label="Parole e frasi preferite"></div>
+      </div>
+      <div class="voice-add hotwords-actions"><button type="button" id="addHotWord" class="secondary">+ Aggiungi</button><button type="button" id="clearHotWords" class="secondary">Cancella tutte</button></div>
+      <p id="hotWordsNotice" class="hotwords-notice" role="status">Le hotwords saranno applicate al prossimo avvio del riconoscimento.</p>
+      <details id="hotWordsDetails" class="hotwords-details">
+        <summary>Stato modello</summary>
+        <div id="hotWordsStatus" class="hotwords-status" aria-live="polite"></div>
+      </details>
+    </section>
+    <div class="dialog-footer"><p id="voiceCommandsError" class="error" role="alert"></p><div class="dialog-actions"><button type="button" id="cancelVoiceCommands" class="secondary">Annulla</button><button type="submit" id="saveVoiceCommands" class="primary">Salva e chiudi</button></div></div>
   </form>
 </dialog>
 <dialog id="settingsDialog" aria-label="Impostazioni LS.DIT">

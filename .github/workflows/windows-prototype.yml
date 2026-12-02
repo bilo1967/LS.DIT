@@ -44,7 +44,10 @@ jobs:
           $files = @(git ls-files '*.go')
           $unformatted = @(gofmt -l $files)
           if ($LASTEXITCODE -ne 0) { throw 'gofmt failed' }
-          if ($unformatted.Count -gt 0) { throw "Run gofmt on: $($unformatted -join ', ')" }
+          if ($unformatted.Count -gt 0) {
+            gofmt -d $unformatted
+            throw "Run gofmt on: $($unformatted -join ', ')"
+          }
       - name: Verify Go dependencies
         shell: pwsh
         run: |
@@ -115,25 +118,24 @@ jobs:
       - name: Download shared Kroko Windows runtime
         shell: pwsh
         run: |
-          # The pinned runtime serves both Community and Pro on loopback only.
-          $base = 'https://github.com/bilo1967/LS.DIT/releases/download/kroko-pro-runtime-1.12.9-windows-x64-loopback'
-          $archive = 'Kroko-Pro-Windows-runtime-1.12.9-loopback.tar.gz'
+          # The pinned build adds token export and decoder hotwords on loopback only.
+          $base = 'https://github.com/bilo1967/DIT.tafono/releases/download/kroko-pro-1.12.9-hotwords-724f9d99a9f6'
+          $archive = 'Kroko-Pro-Windows-runtime-1.12.9-hotwords.tar.gz'
+          $expected = '7d559f58cc9073d791cd4850aa608411c30acdafc26c5b23c968b355306ab6fd'
           # Retry transient download failures; the runtime release is built separately.
           $downloaded = $false
           for ($i = 0; $i -lt 3; $i++) {
             try {
               Invoke-WebRequest -Uri "$base/$archive" -OutFile kroko-pro.tar.gz -ErrorAction Stop
-              Invoke-WebRequest -Uri "$base/$archive.sha256" -OutFile kroko-pro.tar.gz.sha256 -ErrorAction Stop
               $downloaded = $true
               break
             } catch {
-              if ($i -eq 2) { throw "Loopback-only Kroko Pro runtime release not available: $_" }
+              if ($i -eq 2) { throw "Kroko hotwords runtime release not available: $_" }
               Write-Host 'Kroko runtime download failed; retrying...'
               Start-Sleep -Seconds 5
             }
           }
-          if (!$downloaded) { throw 'Kroko Pro loopback runtime unavailable' }
-          $expected = (Get-Content kroko-pro.tar.gz.sha256 -Raw).Trim().Split(' ')[0].ToLowerInvariant()
+          if (!$downloaded) { throw 'Kroko hotwords runtime unavailable' }
           $actual = (Get-FileHash kroko-pro.tar.gz -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($actual -ne $expected) { throw 'Kroko Pro runtime checksum mismatch' }
           New-Item -ItemType Directory -Force dist/kroko-pro | Out-Null
@@ -145,6 +147,19 @@ jobs:
           # Existing pinned releases may still contain Microsoft's optional installer.
           Get-ChildItem 'dist/kroko-pro' -Recurse -File -Filter 'vc_redist*.exe' | Remove-Item -Force
           if (Get-ChildItem 'dist/kroko-pro' -Recurse -File -Filter 'vc_redist*.exe') { throw 'VC++ installer must not be packaged' }
+      - name: Smoke test Community runtime and hotwords
+        shell: pwsh
+        timeout-minutes: 12
+        run: |
+          $env:LSDIT_KROKO_SMOKE = (Resolve-Path dist).Path
+          try {
+            go test ./internal/kroko -count=1 -timeout 10m -run '^(TestCommunityRuntime|TestCommunityHotWordsRuntime)$' -v
+            if ($LASTEXITCODE -ne 0) { throw 'Community runtime or decoder hotwords smoke test failed' }
+          } finally {
+            Remove-Item Env:LSDIT_KROKO_SMOKE
+            # Smoke tests download a real model; weights and caches are not distributed.
+            if (Test-Path 'dist/models') { Remove-Item 'dist/models' -Recurse -Force }
+          }
       - name: Assemble portable package
         shell: pwsh
         run: |

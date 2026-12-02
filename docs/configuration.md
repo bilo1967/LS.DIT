@@ -1,6 +1,6 @@
 # Configurazione di LS.DIT
 
-Tutti i file di configurazione risiedono in `config/` accanto a `LS.DIT.exe`. I file JSON mancanti vengono creati all'avvio; quelli presenti vengono conservati. Un JSON presente ma non valido viene segnalato, senza sostituirlo con i valori iniziali. La cartella dell'applicazione deve essere scrivibile. Per trasferire le impostazioni copiare `config/`, tenendo conto delle credenziali che può contenere e dei dispositivi audio disponibili sul nuovo PC.
+Tutti i file di configurazione risiedono in `config/` accanto a `LS.DIT.exe`. Le configurazioni di base mancanti vengono create all'avvio; quelle presenti vengono conservate. I file delle hotword vengono creati al primo salvataggio. Un JSON presente ma non valido viene segnalato, senza sostituirlo con i valori iniziali. La cartella dell'applicazione deve essere scrivibile. Per trasferire le impostazioni copiare `config/`, tenendo conto delle credenziali che può contenere e dei dispositivi audio disponibili sul nuovo PC.
 
 ## Rete: signaling.json
 
@@ -91,20 +91,35 @@ Il file è un array di oggetti con `t` (espressione pronunciata) e `r` (sostituz
 ]
 ```
 
-L'applicazione fornisce un dizionario iniziale e una finestra **Comandi vocali** per modificarlo. Gli spazi nelle sostituzioni sono significativi; `\n` rappresenta un ritorno a capo nel JSON e nell'editor. `#M` rende maiuscola la lettera successiva. Sono ammesse fino a 300 voci, con espressioni non vuote di massimo 160 byte e sostituzioni di massimo 300 byte.
+L'applicazione fornisce un dizionario iniziale, modificabile nella scheda **Comandi vocali** della finestra **Comandi vocali e hotwords**. Gli spazi nelle sostituzioni sono significativi; `\n` rappresenta un ritorno a capo nel JSON e nell'editor. `#M` rende maiuscola la lettera successiva. Sono ammesse fino a 300 voci, con espressioni non vuote di massimo 160 byte e sostituzioni di massimo 300 byte.
+
+## Hotwords: hotwords-list.txt e hotwords.json
+
+`config/hotwords-list.txt` contiene una parola o breve espressione per riga, in UTF-8. La lista è condivisa dai modelli; le sequenze di token vengono ricavate dal vocabolario del modello effettivamente avviato. In assenza dei file, l'applicazione usa una lista vuota e bias 1,5. `config/hotwords.json` conserva il bias globale:
+
+```json
+{"boost": 1.5}
+```
+
+Nella scheda **Hotwords**, **+ Aggiungi** inserisce una riga, **Elimina** rimuove quella selezionata e **Cancella tutte** svuota la lista in corso di editing. Queste operazioni diventano persistenti con **Salva e chiudi**, comune alle due schede; **Annulla** scarta le modifiche. Il bias va da 0,1 a 10, con passo 0,1 e valore iniziale 1,5. Una lista vuota disattiva le hotword.
+
+Il salvataggio non interrompe un riconoscimento attivo. Le nuove hotword entrano in uso al prossimo **Avvia riconoscimento**, anche quando si è cambiato modello. **Sospendi invio** non ricarica il decoder. **Stato modello** distingue le impostazioni salvate in attesa dal report del processo attivo o dell'ultimo avvio; mostra vocabolario, sequenze generate, parole non rappresentabili e conferma del caricamento. L'estrazione del vocabolario e il report richiedono l'avvio del modello: il solo salvataggio non scarica o avvia Kroko.
+
+Non è prevista una configurazione separata tramite `kroko-pro/parameters.json`: gli argomenti del runtime sono costruiti dall'applicazione. Dettagli su cache, tokenizzazione e decoder in [kroko.md](kroko.md).
 
 ## Log e diagnostica facoltativi
 
-Le cartelle `logs/` e `debug/` vanno create dall'utente accanto all'eseguibile. LS.DIT non le crea automaticamente.
+La raccolta dei log operativi richiede `logs/` e quella della diagnostica Kroko richiede `debug/`, accanto all'eseguibile. Gli errori JavaScript costituiscono un'eccezione: LS.DIT crea `debug/` quando deve scrivere `js-errors.log`.
 
 | Cartella/file | Contenuto |
 | --- | --- |
 | `logs/YYYYMMDD-HHMMSS-interpreter.log` o `-room.log` | Registro per ruolo e sessione, inclusi dettagli tecnici; un suffisso evita collisioni di nome |
 | `debug/kroko-final-segments.txt` | Segmenti definitivi grezzi, uno per riga, prima di comandi vocali e formattazione |
 | `debug/kroko-debug.jsonl` | Eventi ASR e snapshot/comandi consegnati al canale dati |
+| `debug/js-errors.log` | Errori JavaScript del frontend, anche durante l'avvio; il file viene creato al primo errore |
 
 I segmenti grezzi conservano spazi iniziali e finali. Backslash e ritorni a capo interni vengono rappresentati con escape, così ogni risultato resta su una riga. I file in `debug/` vengono accodati tra sessioni; rinominarli prima di una prova consente di separarne i risultati.
 
 Il JSONL include `asr-interim`, `asr-final` e `outgoing`. Gli eventi `outgoing` contengono lo snapshot cumulativo trasmesso: questo è il formato del protocollo, non una riga duplicata nel registro visibile. Non vengono registrati campioni audio.
 
-Per disabilitare la raccolta, chiudere l'applicazione e rimuovere o rinominare le cartelle. **Pulisci** nel registro svuota solo il contenuto in memoria e non cancella i file. Log e diagnostica possono contenere testo riservato: verificarli prima di condividerli.
+Per disabilitare log operativi e diagnostica Kroko, chiudere l'applicazione e rimuovere o rinominare le cartelle. Un successivo errore JavaScript può ricreare `debug/`. **Pulisci** nel registro svuota solo il contenuto in memoria e non cancella i file. Log e diagnostica possono contenere testo riservato: verificarli prima di condividerli.

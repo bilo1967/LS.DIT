@@ -1,6 +1,7 @@
 // Editor for the standalone, portable voice-commands.json dictionary.
 import { callService } from "./backend.js";
 import { normalizeVoiceCommands, displayReplacement, parseReplacement } from "./voice-format.js";
+import { initHotWords } from "./hotwords-editor.js";
 
 const $ = id => document.getElementById(id);
 const invoke = (method, ...args) => callService("VoiceCommandsService", method, ...args);
@@ -10,6 +11,32 @@ export async function initVoiceCommands({ log }) {
   let commands = normalizeVoiceCommands(await invoke("Load"));
   const dialog = $("voiceCommandsDialog");
   const rows = $("voiceCommandsRows");
+  const saveButton = $("saveVoiceCommands");
+  const hotwords = initHotWords({ dialog });
+  let opening = 0;
+  let saving = false;
+
+  // Accessible tabs keep both drafts alive until Save or Cancel.
+  function selectTab(selected) {
+    for (const name of ["voiceCommands", "hotWords"]) {
+      const active = name === selected;
+      $(name + "Tab").setAttribute("aria-selected", String(active));
+      $(name + "Tab").tabIndex = active ? 0 : -1;
+      $(name + "Panel").hidden = !active;
+    }
+    if (selected === "hotWords") hotwords.show();
+  }
+  for (const name of ["voiceCommands", "hotWords"]) {
+    $(name + "Tab").onclick = () => selectTab(name);
+    $(name + "Tab").onkeydown = event => {
+      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+      event.preventDefault();
+      const selected = event.key === "Home" ? "voiceCommands" : event.key === "End" ? "hotWords"
+        : name === "voiceCommands" ? "hotWords" : "voiceCommands";
+      selectTab(selected);
+      $(selected + "Tab").focus();
+    };
+  }
 
   function addRow(item = {t: "", r: ""}) {
     const row = document.createElement("div");
@@ -35,13 +62,23 @@ export async function initVoiceCommands({ log }) {
     return row;
   }
 
-  function open() {
+  async function open() {
+    const current = ++opening;
     rows.replaceChildren();
     for (const item of commands) addRow(item);
     $("voiceCommandsError").textContent = "";
+    saveButton.disabled = true;
+    selectTab("voiceCommands");
     dialog.showModal();
+    try {
+      await hotwords.open();
+      if (current === opening && dialog.open) saveButton.disabled = false;
+    } catch (error) {
+      if (current === opening && dialog.open) $("voiceCommandsError").textContent = "Impossibile caricare le hotwords: " + String(error.message || error);
+    }
   }
-  function close() { dialog.close(); }
+  function close() { ++opening; hotwords.close(); dialog.close(); }
+  dialog.addEventListener("close", () => { ++opening; hotwords.close(); });
   $("openVoiceCommands").onclick = open;
   $("cancelVoiceCommands").onclick = close;
   $("cancelVoiceCommandsTop").onclick = close;
@@ -52,6 +89,11 @@ export async function initVoiceCommands({ log }) {
   };
   $("voiceCommandsForm").onsubmit = async event => {
     event.preventDefault();
+    if (saving || saveButton.disabled) return;
+    const current = opening;
+    let commandsSaved = false;
+    saving = true;
+    saveButton.disabled = true;
     try {
       const next = [...rows.children].map(row => ({
         t: row.children[0].value.trim(),
@@ -59,12 +101,19 @@ export async function initVoiceCommands({ log }) {
       }));
       if (next.some(command => !command.t)) throw new Error("Completa le espressioni oppure elimina le righe vuote.");
       if (next.length > 300) throw new Error("Massimo 300 comandi.");
+      const words = hotwords.read();
       await invoke("Save", next);
       commands = normalizeVoiceCommands(next);
-      close();
-      log("Comandi vocali salvati.", String(commands.length) + " voci");
+      commandsSaved = true;
+      const state = await hotwords.save(words);
+      if (current === opening && dialog.open) close();
+      log("Comandi vocali e hotwords salvati.", String(commands.length) + " comandi vocali");
+      if (state.pending) log("Hotwords: interrompi e riavvia il riconoscimento per applicare le modifiche.");
     } catch (error) {
-      $("voiceCommandsError").textContent = String(error.message || error);
+      $("voiceCommandsError").textContent = (commandsSaved ? "Comandi vocali salvati. Hotwords non salvate: " : "") + String(error.message || error);
+    } finally {
+      saving = false;
+      saveButton.disabled = false;
     }
   };
   return { get: () => commands.map(item => ({...item})) };

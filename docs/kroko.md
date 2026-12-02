@@ -24,6 +24,16 @@ Il browser acquisisce il microfono dell'Interprete e invia PCM16 mono a 16 kHz t
 
 Le soglie di endpoint sono condivise tra Community e Pro e provengono da `config/kroko.json`. Il cambio di modello o soglia ha effetto all'avvio successivo del riconoscimento.
 
+## Vocabolario e hotword
+
+All'avvio del modello LS.DIT recupera il vocabolario e lo conserva in `<modello>.data.vocabulary.json`, accanto all'archivio. La cache comprende dimensione, data di modifica e SHA-256 del modello. Per Community la tabella token/ID viene letta direttamente dal `.data`; per Pro viene esportata dal runtime con `--export-tokens`, usando la chiave e il normale controllo della licenza. L'esportazione è un processo monouso. Non servono Python o SentencePiece.
+
+Le hotword intervengono nella decodifica, prima dei comandi vocali e della formattazione dei sottotitoli. Il testo viene normalizzato in Unicode NFC preservando maiuscole e minuscole. La ricerca mediante programmazione dinamica conserva fino a tre scomposizioni per espressione, ordinate per numero di token, somma degli ID e ordine lessicografico. Il marcatore `▁` rappresenta i confini di parola quando previsto dal vocabolario. Senza il tokenizer originale queste sequenze sono un'approssimazione; il bias non garantisce il risultato della trascrizione.
+
+Per una lista non vuota con sequenze utilizzabili, l'applicazione prepara un file temporaneo e passa al runtime `--decoding-method=modified_beam_search`, `--modeling-unit=tokens`, `--hotwords-file`, `--hotwords-score` e `--hotwords-report-file`. Il report JSON deve confermare il numero di sequenze caricate dal decoder. La sezione **Stato modello** mostra il risultato e le espressioni non rappresentabili. I file temporanei della sessione vengono eliminati alla chiusura del processo.
+
+Lista e bias sono salvati in `config/` e riletti a ogni avvio. Il salvataggio durante il riconoscimento lascia attivo il decoder con le impostazioni precedenti; occorre interrompere e riavviare il riconoscimento per applicarle. **Sospendi invio** non ricarica il modello. Una lista vuota disattiva il bias gestito dall'editor. [configuration.md](configuration.md) descrive i file e i controlli.
+
 ## Chiave Pro
 
 La chiave si inserisce nel Setup ed è conservata soltanto in `config/kroko-pro.key`. L'applicazione la passa al processo esclusivamente quando il modello selezionato è Pro. Community non richiede né usa questo file.
@@ -32,10 +42,14 @@ La chiave è salvata in chiaro e viene passata al server tramite l'argomento `--
 
 ## Build del runtime
 
-Il [workflow dedicato](../.github/workflows/kroko-pro-runtime.yml) compila il runtime Windows dal commit upstream `f572b3b9494bef692142e05f3e1f0120845109b5` con supporto Pro e applica il vincolo loopback. Pubblica i binari e il loro checksum nella release `kroko-pro-runtime-1.12.9-windows-x64-loopback`.
+Il [workflow applicativo](../.github/workflows/windows-prototype.yml) importa il runtime Windows x64 già compilato dalla prerelease DIT.tafono [`kroko-pro-1.12.9-hotwords-724f9d99a9f6`](https://github.com/bilo1967/DIT.tafono/releases/tag/kroko-pro-1.12.9-hotwords-724f9d99a9f6). L'archivio `Kroko-Pro-Windows-runtime-1.12.9-hotwords.tar.gz` è verificato contro questo SHA-256 fissato nel workflow:
 
-Il workflow del runtime esclude l'installer Visual C++ e quello applicativo lo elimina anche dagli archivi preesistenti, senza rimuovere le DLL effettivamente richieste dal server.
+```text
+7d559f58cc9073d791cd4850aa608411c30acdafc26c5b23c968b355306ab6fd
+```
 
-Il [workflow applicativo](../.github/workflows/windows-prototype.yml) riutilizza questo archivio, ne controlla SHA-256 e lo include nel pacchetto. La distribuzione non contiene modelli né chiavi. Le [attribuzioni](../licenses/KROKO-ATTRIBUTION.txt) accompagnano il pacchetto; per termini e licenze consultare le fonti dei rispettivi componenti.
+La [patch del runtime](https://github.com/bilo1967/DIT.tafono/blob/f1fb6dd165bfc2bdf2d512ef2e70b774e00c6a1c/scripts/kroko-hotwords.patch) aggiunge esportazione dei token, sequenze precompilate e report del decoder, mantenendo il vincolo loopback. Il precedente [workflow di compilazione del runtime](../.github/workflows/kroko-pro-runtime.yml) rimane per la build storica senza queste estensioni; il suo archivio non sostituisce quello richiesto dalle hotword.
+
+Il workflow applicativo conserva le DLL del runtime, esclude l'installer Visual C++ ed esegue smoke test reali Community con e senza hotword. Il modello e la cache creati dai test vengono rimossi prima dell'upload. La distribuzione non contiene modelli né chiavi. Le [attribuzioni](../licenses/KROKO-ATTRIBUTION.txt) accompagnano il pacchetto; per termini e licenze consultare le fonti dei rispettivi componenti.
 
 Riferimenti tecnici: [kroko-onnx](https://github.com/kroko-ai/kroko-onnx), [documentazione on-premise](https://docs.kroko.ai/on-premise/), [procedura di verifica](../TESTING.md).

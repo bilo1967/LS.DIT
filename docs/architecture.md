@@ -8,7 +8,7 @@ LS.DIT è un'applicazione Go/Wails con frontend JavaScript incorporato nell'eseg
 | --- | --- |
 | `main.go` | Punto di ingresso, risorse frontend incorporate e numero build |
 | `internal/desktop/` | Avvio Wails, servizi esposti al frontend, configurazione portatile, finestre, log e adattatore dello stream audio |
-| `internal/kroko/` | Catalogo e verifica dei modelli, download, configurazione del motore, processo locale e protocollo WebSocket |
+| `internal/kroko/` | Catalogo e verifica dei modelli, download, vocabolario e hotword, processo locale e protocollo WebSocket |
 | `internal/portable/` | Percorsi relativi all’eseguibile e lettura/scrittura condivisa dei file di configurazione |
 | `frontend/` | Interfaccia, collegamenti PeerJS/WebRTC, acquisizione audio, sottotitoli e proiezione |
 | `tests/` | Test JavaScript eseguiti con Node |
@@ -27,15 +27,17 @@ I test Go sono accanto al modulo che verificano. Il pacchetto `internal/kroko` n
 
 ## Backend desktop
 
-I servizi Wails separano cinque responsabilità:
+I servizi Wails separano le responsabilità:
 
 - `ConfigService`: lettura e salvataggio di rete, preferenze, modello e chiave Pro.
 - `VoiceCommandsService`: dizionario delle espressioni pronunciate.
+- `HotWordsService`: lista e bias delle hotword, con stato dell'avvio attivo o precedente e modifiche in attesa.
 - `ProjectionService`: ciclo della finestra indipendente, geometria, cornice e trasparenza.
 - `LogService`: file del registro per ruolo e sessione, attivi solo se esiste `logs/`.
 - `KrokoDiagnosticsService`: copia dei pacchetti testuali in uscita, attiva solo se esiste `debug/`.
+- `FrontendDiagnosticsService`: errori JavaScript in `debug/js-errors.log`, creando la cartella quando necessario.
 
-Le configurazioni risiedono soltanto in `config/` accanto all'eseguibile. All'avvio vengono inizializzati i file mancanti; i salvataggi passano per un file temporaneo. Le modifiche alle preferenze condividono la sincronizzazione necessaria a conservare i valori aggiornati dalla finestra di proiezione. Il [riferimento della configurazione](configuration.md) descrive file e campi.
+Le configurazioni risiedono soltanto in `config/` accanto all'eseguibile. All'avvio vengono inizializzati i file di base mancanti; i due file delle hotword vengono creati al primo salvataggio. Le scritture passano per un file temporaneo. Le modifiche alle preferenze condividono la sincronizzazione necessaria a conservare i valori aggiornati dalla finestra di proiezione. Il [riferimento della configurazione](configuration.md) descrive file e campi.
 
 La finestra principale e quella di proiezione comunicano tramite eventi Wails con prefisso `sadit:projection:`. La proiezione viene nascosta e riutilizzata durante la sessione. La chiusura dell'applicazione notifica la controparte, salva la geometria e termina il runtime.
 
@@ -59,6 +61,8 @@ Gli eventi e il prefisso peer `sadit-` sono identificatori di protocollo: restan
 
 Il loader condivide cache, download e validazione tra Community e Pro. Il server ascolta su loopback, viene avviato per la sessione di riconoscimento e riceve `--key` solo per i modelli Pro. Percorsi e controlli sono descritti in [kroko.md](kroko.md).
 
+Prima dell'avvio, il backend legge lista e bias delle hotword, recupera il vocabolario del modello e prepara le sequenze di token per il decoder. Il report del runtime conferma quante sequenze sono state caricate. Il salvataggio dall'editor aggiorna la configurazione; un riconoscimento già attivo mantiene le proprie impostazioni fino allo stop e al successivo avvio. La sospensione dell'invio non riavvia il processo. L'assemblaggio dei sottotitoli e il protocollo WebRTC rimangono indipendenti dalle hotword.
+
 I risultati provvisori aggiornano una sola riga locale. Ogni segmento definitivo conserva gli spazi del motore: `kroko-assembler.js` ricompone il testo grezzo e applica comandi vocali e formattazione. I comandi possono attraversare il confine fra segmenti; per questo una nuova finalizzazione può correggere anche la parte conclusiva già mostrata.
 
 Il canale dati trasmette uno **snapshot cumulativo** con revisione crescente, anziché far concatenare segmenti alla Sala:
@@ -73,7 +77,7 @@ Il registro operativo riporta aggiunte e correzioni locali. Il JSONL diagnostico
 
 ## Build e verifiche
 
-Il workflow Windows genera i binding Wails nominativi, verifica Go e JavaScript, incorpora le risorse `winres` e compila `LS.DIT.exe`. Il runtime Kroko viene costruito separatamente da un commit upstream fissato, limitato a `127.0.0.1`, poi riutilizzato dal pacchetto applicativo dopo verifica del checksum. I modelli restano download al primo uso.
+Il workflow Windows genera i binding Wails nominativi, verifica Go e JavaScript, incorpora le risorse `winres` e compila `LS.DIT.exe`. Importa il runtime Kroko con supporto hotword dalla prerelease fissata di DIT.tafono, verifica il checksum incorporato nel workflow ed esegue smoke test con il modello Community reale, anche sul report del decoder. Il runtime rimane limitato a `127.0.0.1`. Il modello usato dai test viene rimosso prima di preparare il pacchetto: i pesi restano download al primo uso.
 
 La versione visibile nella finestra usa il numero di esecuzione della CI; le risorse Windows contengono la stessa versione in quattro componenti, autore, compagnia e copyright.
 

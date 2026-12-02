@@ -21,6 +21,7 @@ func TestFrontendServicePackageMatchesRuntimeBindings(t *testing.T) {
 	services := []reflect.Type{
 		reflect.TypeFor[ConfigService](),
 		reflect.TypeFor[VoiceCommandsService](),
+		reflect.TypeFor[HotWordsService](),
 		reflect.TypeFor[KrokoDiagnosticsService](),
 		reflect.TypeFor[LogService](),
 		reflect.TypeFor[FrontendDiagnosticsService](),

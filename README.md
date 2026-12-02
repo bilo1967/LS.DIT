@@ -30,6 +30,12 @@ I risultati provvisori compaiono solo nel registro dell'Interprete; la Sala rice
 - **Sospendi invio** lascia attivo il riconoscimento ma esclude dall'invio i segmenti pronunciati durante la sospensione. **Riprendi invio** prosegue con i segmenti successivi.
 - **Interrompi riconoscimento** libera il microfono e arresta il motore locale; chat e collegamento con la Sala rimangono disponibili.
 
+### Hotwords
+
+La finestra **Comandi vocali e hotwords** ha due schede. **Hotwords** permette di indicare nomi, sigle o brevi espressioni da favorire durante il riconoscimento Kroko. Ogni riga contiene un'espressione; **+ Aggiungi**, **Elimina** e **Cancella tutte** modificano la lista in corso di editing. Solo **Salva e chiudi** conserva le modifiche; **Annulla** le scarta. Il **Bias** vale per tutta la lista: da 0,1 a 10, passo 0,1, valore iniziale 1,5. Una lista vuota disattiva le hotword.
+
+Le hotword salvate si applicano al prossimo **Avvia riconoscimento**. Durante una conferenza il salvataggio non riavvia Kroko: per applicare le modifiche premere **Interrompi riconoscimento**, poi **Avvia riconoscimento**. **Sospendi invio** mantiene il motore attivo e non ricarica la lista. **Stato modello** distingue le impostazioni in attesa dal report del riconoscimento attivo o dell'ultimo avvio, comprese sequenze caricate e parole non rappresentabili. Le hotword aiutano il decoder ma non garantiscono la trascrizione desiderata.
+
 ## Proiezione e registro
 
 La Sala dispone di una finestra di proiezione indipendente, spostabile e ridimensionabile. **Mostra/Nascondi** e la **X** della proiezione ne cambiano la visibilità senza interrompere la sessione. Minimizzare la finestra principale lascia attiva la proiezione; chiudere l'applicazione chiude entrambe.
@@ -38,17 +44,19 @@ Per il testo, la barra a comparsa regola colori, dimensione del carattere e tras
 
 Per il video, **Crop** seleziona l'area da mostrare, **OK** o Invio conferma, **Cancel** o Esc annulla e **Restore** ripristina immagine intera e dimensioni precedenti. Il ritaglio è locale alla Sala. La cattura privilegia la leggibilità del testo, con un obiettivo di 15 fps; la qualità effettiva dipende dalla rete e da WebRTC.
 
-Il **Registro eventi** mostra messaggi operativi, trascrizioni ed errori. **Copia** include anche i dettagli tecnici nascosti; **Pulisci** svuota il registro in memoria. Creare `logs/` accanto all'eseguibile abilita i file di log per sessione; creare `debug/` abilita la diagnostica Kroko. Gli errori JavaScript del frontend vengono salvati automaticamente in `debug/js-errors.log`, anche se la cartella non esiste prima dell'avvio. Entrambe le raccolte sono facoltative e possono contenere il testo pronunciato.
+Il **Registro eventi** mostra messaggi operativi, trascrizioni ed errori. **Copia** include anche i dettagli tecnici nascosti; **Pulisci** svuota il registro in memoria. Creare `logs/` accanto all'eseguibile abilita i file di log per sessione; creare `debug/` abilita la diagnostica Kroko. Gli errori JavaScript del frontend vengono salvati automaticamente in `debug/js-errors.log`, anche se la cartella non esiste prima dell'avvio. I file possono contenere il testo pronunciato.
 
 ## Configurazione e rete
 
-I file mancanti vengono creati in `config/` accanto all'eseguibile. I file presenti vengono conservati. La cartella dell'applicazione deve essere scrivibile.
+Le configurazioni iniziali vengono create in `config/` accanto all'eseguibile; i file delle hotword vengono creati al primo salvataggio. I file presenti vengono conservati. La cartella dell'applicazione deve essere scrivibile.
 
 | File | Contenuto |
 | --- | --- |
 | `config/signaling.json` | Server PeerJS e server ICE/STUN/TURN |
 | `config/preferences.json` | Ruolo, dispositivi audio e preferenze di proiezione |
 | `config/voice-commands.json` | Espressioni pronunciate e sostituzioni |
+| `config/hotwords-list.txt` | Nomi ed espressioni da favorire in Kroko, uno per riga |
+| `config/hotwords.json` | Bias globale delle hotword |
 | `config/kroko.json` | Modello e soglie di fine segmento |
 | `config/kroko-pro.key` | Chiave Pro, se inserita dall'utente |
 
