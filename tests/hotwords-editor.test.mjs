@@ -361,7 +361,7 @@ test("a legacy payload without tokenization uses greedy without changing the rep
     status: {mode: "loaded", tokenization: "dynamic", entries: [{phrase: "DIT", tokenization: "dynamic", sequences: ["▁DIT"]}]}});
   await ui.open();
   assert.doesNotMatch(ui.elements.hotWordsNotice.textContent, /non salvate/);
-  assert.match(ui.elements.hotWordsStatus.textContent, /Tokenizzazione: Metodo precedente/);
+  assert.match(ui.elements.hotWordsStatus.textContent, /Tokenizzazione: Dinamico/);
   assert.doesNotMatch(ui.elements.hotWordsStatus.textContent, /Ripiego/);
   await ui.submit();
   assert.deepEqual(ui.persisted.words, {text: "DIT", boost: 1.5, tokenization: "greedy"});
@@ -376,11 +376,11 @@ test("decoder status identifies fallback only on the affected entry, independent
   await ui.open();
   const report = ui.elements.hotWordsStatus;
   assert.match(report.textContent, /Tokenizzazione: Longest match/);
-  assert.doesNotMatch(report.textContent, /Tokenizzazione: Metodo precedente/);
+  assert.doesNotMatch(report.textContent, /Tokenizzazione: Dinamico/);
   assert.match(report.textContent, /lista già caricata.*modifiche salvate sono in attesa/);
   const entries = report.children.find(child => child.tagName === "ul").children;
   assert.doesNotMatch(entries[0].textContent, /Ripiego/);
-  assert.match(entries[1].textContent, /Ripiego sul metodo precedente/);
+  assert.match(entries[1].textContent, /Ripiego sul metodo dinamico/);
   ui.elements.cancelVoiceCommands.onclick();
 });
 

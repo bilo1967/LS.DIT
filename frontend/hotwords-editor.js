@@ -6,7 +6,7 @@ const invoke = (method, ...args) => callService("HotWordsService", method, ...ar
 const modelLabels = {"64": "Community 64-L", "128": "Community 128-L", pro32: "Pro 32-L"};
 const languageLabels = {IT: "Italiano", EN: "Inglese", ES: "Spagnolo", DE: "Tedesco", FR: "Francese",
   PT: "Portoghese", JP: "Giapponese", BG: "Bulgaro", PL: "Polacco", SV: "Svedese"};
-const tokenizationLabels = {greedy: "Longest match", dynamic: "Metodo precedente"};
+const tokenizationLabels = {greedy: "Longest match", dynamic: "Dinamico"};
 const minBoost = 0.1;
 const maxBoost = 5;
 
@@ -191,7 +191,7 @@ export function initHotWords({ dialog }) {
         textElement(row, "strong", entry.phrase || "");
         if (entry.disabled) textElement(row, "p", "Voce disattivata (bias 0).");
         else if (Number.isFinite(entry.score)) textElement(row, "p", "Bias: " + entry.score.toLocaleString("it-IT", {maximumSignificantDigits: 6}));
-        if (entry.tokenization === "dynamic-fallback") textElement(row, "p", "Ripiego sul metodo precedente");
+        if (entry.tokenization === "dynamic-fallback") textElement(row, "p", "Ripiego sul metodo dinamico");
         for (const sequence of entry.sequences || []) textElement(row, "code", sequence);
         if (entry.error) textElement(row, "p", entry.error, "error");
         list.append(row);
