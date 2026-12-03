@@ -12,7 +12,7 @@ import (
 func TestConfigFilesStayUnderPortableRoot(t *testing.T) {
 	root := t.TempDir()
 	store := New(root)
-	for _, name := range []string{"signaling.json", "preferences.json", "voice-commands.json", "kroko.json", "kroko-pro.key", "hotwords.json", "hotwords-list.txt"} {
+	for _, name := range []string{"signaling.json", "preferences.json", "voice-commands.json", "kroko.json", "kroko-pro.key", "hotwords.json"} {
 		got, err := store.ConfigPath(name)
 		want := filepath.Join(root, "config", name)
 		if err != nil || got != want {

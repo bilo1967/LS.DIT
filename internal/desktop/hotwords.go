@@ -90,32 +90,68 @@ func sameHotWords(a, b kroko.HotWords) bool {
 	return a.Text == b.Text && a.Boost == b.Boost && a.Tokenization == b.Tokenization && maps.Equal(a.Biases, b.Biases)
 }
 
-// loadLocked reads the list, bias and tokenization as one snapshot under the lock.
+// hotWordsEntry stores a phrase and its optional override together.
+// A pointer distinguishes an inherited bias from an explicit zero.
+type hotWordsEntry struct {
+	Text string   `json:"text"`
+	Bias *float64 `json:"bias,omitempty"`
+}
+
+// hotWordsFile is the single on-disk configuration. The frontend and decoder
+// retain their existing in-memory representation.
+type hotWordsFile struct {
+	Boost        float64         `json:"boost"`
+	Tokenization string          `json:"tokenization"`
+	Entries      []hotWordsEntry `json:"entries"`
+}
+
+// loadLocked reads the complete configuration as one snapshot under the lock.
 func (s *HotWordsService) loadLocked() (kroko.HotWords, error) {
 	words := kroko.DefaultHotWords()
-	settings := struct {
-		Boost        float64            `json:"boost"`
-		Tokenization string             `json:"tokenization"`
-		Biases       map[string]float64 `json:"biases,omitempty"`
-	}{Boost: words.Boost, Tokenization: words.Tokenization}
 	data, err := s.store.ReadFile("hotwords.json")
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	if errors.Is(err, os.ErrNotExist) {
+		return words, nil
+	}
+	if err != nil {
 		return words, err
 	}
-	if err == nil {
-		if err := json.Unmarshal([]byte(strings.TrimPrefix(string(data), "\ufeff")), &settings); err != nil {
-			return words, err
-		}
+	settings := hotWordsFile{Boost: words.Boost, Tokenization: words.Tokenization}
+	raw := strings.TrimPrefix(string(data), "\ufeff")
+	if !utf8.ValidString(raw) {
+		return words, errors.New("hotwords.json deve contenere testo UTF-8 valido.")
+	}
+	decoder := json.NewDecoder(strings.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&settings); err != nil {
+		return words, fmt.Errorf("hotwords.json: %w", err)
+	}
+	if !json.Valid([]byte(raw)) || settings.Entries == nil {
+		return words, errors.New("hotwords.json deve contenere un array entries valido.")
 	}
 	words.Boost = settings.Boost
 	words.Tokenization = settings.Tokenization
-	words.Tokenization = words.EffectiveTokenization()
-	words.Biases = settings.Biases
-	list, err := s.store.ReadFile("hotwords-list.txt")
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		return words, err
+	lines := make([]string, 0, len(settings.Entries))
+	seen := make(map[string]*float64)
+	for _, entry := range settings.Entries {
+		phrase := kroko.NormalizeHotWordPhrase(entry.Text)
+		if phrase == "" || strings.ContainsAny(entry.Text, "\r\n\x00") {
+			return words, errors.New("Ogni hotword deve contenere una sola espressione non vuota.")
+		}
+		if previous, exists := seen[phrase]; exists {
+			if (previous == nil) != (entry.Bias == nil) || (previous != nil && entry.Bias != nil && *previous != *entry.Bias) {
+				return words, fmt.Errorf("L'espressione %q ha bias diversi.", phrase)
+			}
+		}
+		seen[phrase] = entry.Bias
+		lines = append(lines, entry.Text)
+		if entry.Bias != nil {
+			if words.Biases == nil {
+				words.Biases = make(map[string]float64)
+			}
+			words.Biases[phrase] = *entry.Bias
+		}
 	}
-	words.Text = normalizeHotWordsText(string(list))
+	words.Text = strings.Join(lines, "\n")
 	return normalizeHotWords(words)
 }
 
@@ -126,7 +162,7 @@ func (s *HotWordsService) Load() (kroko.HotWords, error) {
 	return s.loadLocked()
 }
 
-// Save writes the two portable files, restoring the old list if settings saving fails.
+// Save atomically replaces the single JSON file without changing the recognizer.
 func (s *HotWordsService) Save(words kroko.HotWords) (HotWordsState, error) {
 	var err error
 	words, err = normalizeHotWords(words)
@@ -135,35 +171,24 @@ func (s *HotWordsService) Save(words kroko.HotWords) (HotWordsState, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	previous, readErr := s.store.ReadFile("hotwords-list.txt")
-	if readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
-		return HotWordsState{}, readErr
+	settings := hotWordsFile{
+		Boost:        words.Boost,
+		Tokenization: words.Tokenization,
+		Entries:      make([]hotWordsEntry, 0),
 	}
-	list := words.Text
-	if list != "" {
-		list += "\n"
-	}
-	if err := s.store.WriteFile("hotwords-list.txt", []byte(list)); err != nil {
-		return HotWordsState{}, err
-	}
-	settings := struct {
-		Boost        float64            `json:"boost"`
-		Tokenization string             `json:"tokenization"`
-		Biases       map[string]float64 `json:"biases,omitempty"`
-	}{Boost: words.Boost, Tokenization: words.Tokenization, Biases: words.Biases}
-	if err := s.store.SaveJSON("hotwords.json", settings); err != nil {
-		var restoreErr error
-		if readErr == nil {
-			restoreErr = s.store.WriteFile("hotwords-list.txt", previous)
-		} else {
-			path, pathErr := s.store.ConfigPath("hotwords-list.txt")
-			if pathErr != nil {
-				restoreErr = pathErr
-			} else {
-				restoreErr = os.Remove(path)
-			}
+	for _, line := range strings.Split(words.Text, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
 		}
-		return HotWordsState{}, errors.Join(err, restoreErr)
+		entry := hotWordsEntry{Text: line}
+		if bias, exists := words.Biases[kroko.NormalizeHotWordPhrase(line)]; exists {
+			entry.Bias = &bias
+		}
+		settings.Entries = append(settings.Entries, entry)
+	}
+	if err := s.store.SaveJSON("hotwords.json", settings); err != nil {
+		return HotWordsState{}, err
 	}
 	return s.stateLocked(words), nil
 }

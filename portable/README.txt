@@ -143,7 +143,7 @@ CONFIGURAZIONE
 
 I file si trovano in config accanto a LS.DIT.exe. Le configurazioni
 di base mancanti vengono create all'avvio; quelle presenti vengono
-conservate. I file delle hotword sono creati al primo salvataggio.
+conservate. Il file delle hotword è creato al primo salvataggio.
 
 config\signaling.json
   PeerJS (host, port, path, secure) e server ICE/STUN/TURN (iceServers).
@@ -163,16 +163,14 @@ config\voice-commands.json
   Array di oggetti con t (espressione pronunciata) e r (sostituzione).
   Esempio: {"t":"punto fermo","r":". "}
 
-config\hotwords-list.txt
-  Lista UTF-8, una parola o breve espressione per riga.
-
 config\hotwords.json
-  Bias e metodo: {"boost":1.5,"tokenization":"greedy"}.
-  Il campo tokenization assente equivale a greedy. Per confrontare il
-  metodo precedente impostare "tokenization":"dynamic", poi interrompere
-  e riavviare il riconoscimento. L'editor conserva il metodo scelto;
-  il salvataggio non forza un riavvio. Senza questi file vengono usati
-  lista vuota, bias 1,5 e greedy.
+  Lista, bias e metodo in un unico file JSON. Esempio:
+  {"boost":1.5,"tokenization":"greedy","entries":[{"text":"DIT"},{"text":"Cechi","bias":-0.5}]}
+  Il bias di una voce, se assente, eredita quello globale. Zero disattiva
+  la voce. Il campo tokenization assente equivale a greedy; dynamic
+  seleziona il metodo Dinamico. L'editor conserva il metodo scelto.
+  Il salvataggio non forza un riavvio. Senza il file vengono usati
+  lista vuota, bias 1,5 e greedy. Il vecchio formato non viene importato.
 
 config\kroko.json
   {

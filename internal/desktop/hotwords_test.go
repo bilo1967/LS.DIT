@@ -26,16 +26,12 @@ func TestHotWordsPortableFilesAndEmptyList(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("portable data did not round-trip: %+v, %v", got, err)
 	}
-	list, err := service.store.ReadFile("hotwords-list.txt")
-	if err != nil || string(list) != want.Text+"\n" {
-		t.Fatalf("list is not plain UTF-8: %q, %v", list, err)
-	}
 	settings, err := service.store.ReadFile("hotwords.json")
 	if err != nil {
 		t.Fatal(err)
 	}
 	var saved map[string]any
-	if err := json.Unmarshal(settings, &saved); err != nil || len(saved) != 2 || saved["boost"] != 2.5 || saved["tokenization"] != "greedy" {
+	if err := json.Unmarshal(settings, &saved); err != nil || len(saved) != 3 || saved["boost"] != 2.5 || saved["tokenization"] != "greedy" || !reflect.DeepEqual(saved["entries"], []any{map[string]any{"text": "Università di Bologna"}, map[string]any{"text": "DIT"}}) {
 		t.Fatalf("settings should contain the global bias and tokenization: %s, %v", settings, err)
 	}
 	want.Text = ""
@@ -48,7 +44,7 @@ func TestHotWordsPortableFilesAndEmptyList(t *testing.T) {
 	}
 }
 
-func TestHotWordsEntryBiasesRoundTripWithoutChangingThePlainList(t *testing.T) {
+func TestHotWordsEntryBiasesRoundTripInJSON(t *testing.T) {
 	service := &HotWordsService{store: portable.New(t.TempDir())}
 	words := kroko.HotWords{
 		Text:         "Unione Ciechi\nCechi\ncechi\nForlì\nInattiva\nDIT",
@@ -73,19 +69,22 @@ func TestHotWordsEntryBiasesRoundTripWithoutChangingThePlainList(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("entry biases did not round-trip: %+v, %v", got, err)
 	}
-	list, err := service.store.ReadFile("hotwords-list.txt")
-	if err != nil || string(list) != words.Text+"\n" {
-		t.Fatalf("scores leaked into the editable list: %q, %v", list, err)
-	}
 	settings, err := service.store.ReadFile("hotwords.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	var saved struct {
-		Biases map[string]float64 `json:"biases"`
+	var saved hotWordsFile
+	if err := json.Unmarshal(settings, &saved); err != nil {
+		t.Fatal(err)
 	}
-	if err := json.Unmarshal(settings, &saved); err != nil || !reflect.DeepEqual(saved.Biases, want.Biases) {
-		t.Fatalf("entry biases were not stored in JSON: %s, %v", settings, err)
+	if len(saved.Entries) != 6 || saved.Entries[4].Bias == nil || *saved.Entries[4].Bias != 0 || saved.Entries[5].Bias != nil {
+		t.Fatalf("explicit zero and inherited bias must be distinct: %s", settings)
+	}
+	for _, entry := range saved.Entries {
+		bias, exists := want.Biases[entry.Text]
+		if exists != (entry.Bias != nil) || (exists && bias != *entry.Bias) {
+			t.Fatalf("incorrect entry in JSON: %s", settings)
+		}
 	}
 	words.Text = ""
 	if _, err := service.Save(words); err != nil {
@@ -253,9 +252,8 @@ func TestHotWordsSaveRollbackAndValidation(t *testing.T) {
 	if _, err := service.Save(kroko.HotWords{Text: "Nuova lista", Boost: 4}); err == nil {
 		t.Fatal("save unexpectedly replaced a directory")
 	}
-	list, err := service.store.ReadFile("hotwords-list.txt")
-	if err != nil || string(list) != original.Text+"\n" {
-		t.Fatalf("failed bias save did not restore the list: %q, %v", list, err)
+	if info, err := os.Stat(settingsPath); err != nil || !info.IsDir() {
+		t.Fatalf("failed save replaced the directory: %v", err)
 	}
 }
 
@@ -270,9 +268,9 @@ func TestHotWordsWhitespaceDoesNotRequireRestart(t *testing.T) {
 	}
 }
 
-func TestHotWordsLegacySettingsUseGreedy(t *testing.T) {
+func TestHotWordsOmittedTokenizationUsesGreedy(t *testing.T) {
 	service := &HotWordsService{store: portable.New(t.TempDir())}
-	if err := service.store.WriteFile("hotwords.json", []byte(`{"boost":2}`)); err != nil {
+	if err := service.store.WriteFile("hotwords.json", []byte(`{"boost":2,"entries":[]}`)); err != nil {
 		t.Fatal(err)
 	}
 	words, err := service.Load()
@@ -317,5 +315,28 @@ func TestHotWordsTokenizationChangesWaitForNextRecognition(t *testing.T) {
 	state, err = service.Status()
 	if err != nil || state.Pending || state.Status.Tokenization != "greedy" {
 		t.Fatalf("next session did not pick the saved method: %+v, %v", state, err)
+	}
+}
+
+func TestHotWordsInvalidJSONEntriesDoNotLoad(t *testing.T) {
+	service := &HotWordsService{store: portable.New(t.TempDir())}
+	for _, data := range []string{
+		`{"boost":1.5}`,
+		`{"entries":null}`,
+		`{"entries":[{"text":"DIT","bias":-5.1}]}`,
+		`{"entries":[{"text":"DIT"},{"text":" DIT ","bias":0}]}`,
+		`{"entries":[{"text":"DIT\\nForlì"}]}`,
+		`{"entries":[]}{}`,
+	} {
+		if err := service.store.WriteFile("hotwords.json", []byte(data)); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := service.Load(); err == nil {
+			t.Fatalf("invalid configuration accepted: %s", data)
+		}
+		got, err := service.store.ReadFile("hotwords.json")
+		if err != nil || string(got) != data {
+			t.Fatalf("invalid file was modified: %s, %v", got, err)
+		}
 	}
 }

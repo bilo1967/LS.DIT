@@ -1,6 +1,6 @@
 # Configurazione di LS.DIT
 
-Tutti i file di configurazione risiedono in `config/` accanto a `LS.DIT.exe`. Le configurazioni di base mancanti vengono create all'avvio; quelle presenti vengono conservate. I file delle hotword vengono creati al primo salvataggio. Un JSON presente ma non valido viene segnalato, senza sostituirlo con i valori iniziali. La cartella dell'applicazione deve essere scrivibile. Per trasferire le impostazioni copiare `config/`, tenendo conto delle credenziali che può contenere e dei dispositivi audio disponibili sul nuovo PC.
+Tutti i file di configurazione risiedono in `config/` accanto a `LS.DIT.exe`. Le configurazioni di base mancanti vengono create all'avvio; quelle presenti vengono conservate. Il file delle hotword viene creato al primo salvataggio. Un JSON presente ma non valido viene segnalato, senza sostituirlo con i valori iniziali. La cartella dell'applicazione deve essere scrivibile. Per trasferire le impostazioni copiare `config/`, tenendo conto delle credenziali che può contenere e dei dispositivi audio disponibili sul nuovo PC.
 
 ## Rete: signaling.json
 
@@ -96,29 +96,29 @@ Il file è un array di oggetti con `t` (espressione pronunciata) e `r` (sostituz
 
 L'applicazione fornisce un dizionario iniziale, modificabile nella scheda **Comandi vocali** aperta dal pulsante **Comandi vocali / hotwords**. Gli spazi nelle sostituzioni sono significativi; `\n` rappresenta un ritorno a capo nel JSON e nell'editor. `#M` rende maiuscola la lettera successiva. Sono ammesse fino a 300 voci, con espressioni non vuote di massimo 160 byte e sostituzioni di massimo 300 byte.
 
-## Hotwords: hotwords-list.txt e hotwords.json
+## Hotwords: hotwords.json
 
-`config/hotwords-list.txt` contiene una parola o breve espressione per riga, in UTF-8, senza annotazioni numeriche. La lista è condivisa dai modelli; le sequenze di token vengono ricavate dal vocabolario del modello effettivamente avviato. In assenza dei file, l'applicazione usa una lista vuota, bias 1,5 e metodo `greedy`. `config/hotwords.json` conserva bias e metodo:
-
-```json
-{"boost": 1.5, "tokenization": "greedy"}
-```
-
-Il campo facoltativo `biases` associa un valore a singole espressioni della lista. Per esempio, con `Unione Ciechi`, `Cechi` e `cechi` presenti in `hotwords-list.txt`:
+`config/hotwords.json` contiene la lista, il bias globale e il metodo di tokenizzazione. La lista è condivisa dai modelli; le sequenze di token vengono ricavate dal vocabolario del modello effettivamente avviato. In assenza del file, l'applicazione usa una lista vuota, bias 1,5 e metodo `greedy`.
 
 ```json
 {
   "boost": 1.5,
-  "tokenization": "greedy",
-  "biases": {
-    "Unione Ciechi": 2,
-    "Cechi": -0.5,
-    "cechi": -0.5
-  }
+  "tokenization": "dynamic",
+  "entries": [
+    {"text": "Roberto Celo"},
+    {"text": "Unione Ciechi"},
+    {"text": "Cechi", "bias": -0.5},
+    {"text": "cechi", "bias": -0.5},
+    {"text": "Fiadda"},
+    {"text": "Fiat", "bias": -0.5},
+    {"text": "Callipo", "bias": 3},
+    {"text": "Calippo", "bias": -2}
+  ]
 }
 ```
 
-Ogni bias specifico sostituisce il globale e deve essere finito, tra −5 e 5. Una voce senza valore specifico eredita `boost`; **0** esclude soltanto quella voce dal decoder. Le chiavi sono normalizzate in NFC e con spazi singoli, preservando maiuscole e minuscole. I bias di voci eliminate dalla lista vengono rimossi al salvataggio. I file precedenti senza `biases` mantengono il comportamento globale. I valori nell'esempio sono una possibile prova, non una taratura verificata sul riconoscimento.
+L'array `entries` è obbligatorio (anche vuoto). Ogni bias specifico sostituisce il globale e deve essere finito, tra −5 e 5. Una voce senza bias eredita `boost`; **0** esclude soltanto quella voce dal decoder. Il testo e il suo bias sono salvati insieme. Il confronto delle espressioni usa NFC e spazi singoli, preservando maiuscole e minuscole. I valori nell'esempio sono una possibile prova, non una taratura verificata sul riconoscimento. Il vecchio formato a due file non viene importato: sostituire il vecchio JSON con quello nuovo oppure rimuoverlo per ripartire da una lista vuota. Il file temporaneo tokenizzato destinato a Kroko resta separato dalla configurazione.
+
 
 `tokenization` accetta `greedy` e `dynamic`; se manca, anche in un file precedente, viene usato `greedy`. Il primo sceglie il token valido più lungo da sinistra a destra. Se completa la frase produce una sola sequenza; altrimenti riprova l'intera frase con la programmazione dinamica, fino a tre alternative. `dynamic` usa direttamente il metodo **Dinamico**. **Stato modello** mostra **Longest match** oppure **Dinamico** e segnala i fallback. Entrambi preservano normalizzazione NFC, maiuscole/minuscole e convenzioni di spazi e `▁`.
 

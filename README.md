@@ -58,15 +58,14 @@ Il **Registro eventi** mostra messaggi operativi, trascrizioni ed errori. **Copi
 
 ## Configurazione e rete
 
-Le configurazioni iniziali vengono create in `config/` accanto all'eseguibile; i file delle hotword vengono creati al primo salvataggio. I file presenti vengono conservati. La cartella dell'applicazione deve essere scrivibile.
+Le configurazioni iniziali vengono create in `config/` accanto all'eseguibile; il file delle hotword viene creato al primo salvataggio. I file presenti vengono conservati. La cartella dell'applicazione deve essere scrivibile.
 
 | File | Contenuto |
 | --- | --- |
 | `config/signaling.json` | Server PeerJS e server ICE/STUN/TURN |
 | `config/preferences.json` | Ruolo, dispositivi audio e preferenze di proiezione |
 | `config/voice-commands.json` | Espressioni pronunciate e sostituzioni |
-| `config/hotwords-list.txt` | Nomi ed espressioni per Kroko, uno per riga |
-| `config/hotwords.json` | Bias globale, bias facoltativi per voce e metodo di tokenizzazione |
+| `config/hotwords.json` | Lista delle hotword, bias globale e specifici, metodo di tokenizzazione |
 | `config/kroko.json` | Modello e soglie di fine segmento |
 | `config/kroko-pro.key` | Chiave Pro, se inserita dall'utente |
 
