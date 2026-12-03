@@ -24,7 +24,7 @@ html.text-mode.frameless #textProjection{scrollbar-width:none}
 html.text-mode.frameless #textProjection::-webkit-scrollbar{display:none;width:0;height:0}
 #placeholder{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;box-sizing:border-box;color:#8e9da9}
 #cropToolbar{position:absolute;top:6px;left:6px;z-index:3;display:flex;gap:4px;opacity:0;pointer-events:none;transition:opacity .12s}
-#stage:hover #cropToolbar,#cropToolbar:focus-within,#stage.cropping #cropToolbar{opacity:1;pointer-events:auto}
+#stage.controls-visible #cropToolbar,#cropToolbar:focus-visible,#cropToolbar:has(:focus-visible),#stage.cropping #cropToolbar{opacity:1;pointer-events:auto}
 #cropToolbar button{display:inline-flex;align-items:center;gap:5px;border:1px solid #6b7f90;border-radius:5px;padding:5px 8px;background:#172633ed;color:#fff;font:inherit;cursor:pointer}
 #cropToolbar button:hover:not(:disabled){background:#31536c}
 #cropToolbar button:disabled{opacity:.5;cursor:default}

@@ -3,6 +3,32 @@ import { Events } from "/wails/runtime.js";
 import { callService } from "./backend.js";
 import { initProjectionCrop } from "./projection-crop.js";
 
+// Floating controls disappear after pointer inactivity, without changing layout.
+const stage = document.getElementById("stage");
+const toolbar = document.getElementById("cropToolbar");
+let controlsTimer;
+let pointerDown = false;
+function revealControls() {
+  stage.classList.add("controls-visible");
+  clearTimeout(controlsTimer);
+  controlsTimer = setTimeout(() => {
+    if (!pointerDown) stage.classList.remove("controls-visible");
+  }, 3000);
+}
+stage.addEventListener("pointermove", revealControls);
+stage.addEventListener("pointerenter", revealControls);
+stage.addEventListener("pointerdown", () => { pointerDown = true; revealControls(); });
+window.addEventListener("pointerup", () => { pointerDown = false; revealControls(); });
+window.addEventListener("pointercancel", () => { pointerDown = false; revealControls(); });
+window.addEventListener("blur", () => {
+  pointerDown = false;
+  clearTimeout(controlsTimer);
+  stage.classList.remove("controls-visible");
+});
+stage.addEventListener("pointerleave", () => {
+  if (!pointerDown) stage.classList.remove("controls-visible");
+});
+toolbar.addEventListener("focusin", revealControls);
 const video = document.getElementById("projection");
 const placeholder = document.getElementById("placeholder");
 const textProjection = document.getElementById("textProjection");
