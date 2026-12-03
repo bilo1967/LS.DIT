@@ -42,6 +42,8 @@ Il pulsante **Comandi vocali / hotwords** apre l'editor a due schede. **Hotwords
 
 Le hotword salvate si applicano al prossimo **Avvia riconoscimento**. Durante una conferenza il salvataggio non riavvia Kroko: per applicare le modifiche premere **Interrompi riconoscimento**, poi **Avvia riconoscimento**. **Sospendi invio** mantiene il motore attivo e non ricarica la lista. **Stato modello** distingue le impostazioni in attesa dal report del riconoscimento attivo o dell'ultimo avvio, comprese sequenze caricate e parole non rappresentabili. Le hotword aiutano il decoder ma non garantiscono la trascrizione desiderata.
 
+La tokenizzazione predefinita **Greedy** sceglie da sinistra a destra il token valido più lungo. Se non riesce a completare un'espressione, riprova tutta la frase con la precedente ricerca dinamica, segnalando il fallback in **Stato modello**. Per confrontare i due metodi si può impostare `"tokenization":"dynamic"` in `config/hotwords.json` e riavviare il riconoscimento; [configuration.md](docs/configuration.md) descrive l'opzione.
+
 ## Proiezione e registro
 
 La Sala dispone di una finestra di proiezione indipendente, spostabile e ridimensionabile. **Mostra/Nascondi** e la **X** della proiezione ne cambiano la visibilità senza interrompere la sessione. Minimizzare la finestra principale lascia attiva la proiezione; chiudere l'applicazione chiude entrambe.
@@ -62,7 +64,7 @@ Le configurazioni iniziali vengono create in `config/` accanto all'eseguibile; i
 | `config/preferences.json` | Ruolo, dispositivi audio e preferenze di proiezione |
 | `config/voice-commands.json` | Espressioni pronunciate e sostituzioni |
 | `config/hotwords-list.txt` | Nomi ed espressioni da favorire in Kroko, uno per riga |
-| `config/hotwords.json` | Bias globale delle hotword |
+| `config/hotwords.json` | Bias globale e metodo di tokenizzazione delle hotword |
 | `config/kroko.json` | Modello e soglie di fine segmento |
 | `config/kroko-pro.key` | Chiave Pro, se inserita dall'utente |
 

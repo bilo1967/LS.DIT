@@ -44,15 +44,17 @@ func comparableHotWords(words kroko.HotWords) kroko.HotWords {
 		}
 	}
 	words.Text = strings.Join(lines, "\n")
+	words.Tokenization = words.EffectiveTokenization()
 	return words
 }
 
-// loadLocked reads the list and bias as one snapshot under the service lock.
+// loadLocked reads the list, bias and tokenization as one snapshot under the lock.
 func (s *HotWordsService) loadLocked() (kroko.HotWords, error) {
 	words := kroko.DefaultHotWords()
 	settings := struct {
-		Boost float64 `json:"boost"`
-	}{Boost: words.Boost}
+		Boost        float64 `json:"boost"`
+		Tokenization string  `json:"tokenization"`
+	}{Boost: words.Boost, Tokenization: words.Tokenization}
 	data, err := s.store.ReadFile("hotwords.json")
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return words, err
@@ -63,6 +65,8 @@ func (s *HotWordsService) loadLocked() (kroko.HotWords, error) {
 		}
 	}
 	words.Boost = settings.Boost
+	words.Tokenization = settings.Tokenization
+	words.Tokenization = words.EffectiveTokenization()
 	list, err := s.store.ReadFile("hotwords-list.txt")
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return words, err
@@ -78,9 +82,10 @@ func (s *HotWordsService) Load() (kroko.HotWords, error) {
 	return s.loadLocked()
 }
 
-// Save writes the two portable files, restoring the old list if bias saving fails.
+// Save writes the two portable files, restoring the old list if settings saving fails.
 func (s *HotWordsService) Save(words kroko.HotWords) (HotWordsState, error) {
 	words.Text = normalizeHotWordsText(words.Text)
+	words.Tokenization = words.EffectiveTokenization()
 	if err := words.Validate(); err != nil {
 		return HotWordsState{}, err
 	}
@@ -98,8 +103,9 @@ func (s *HotWordsService) Save(words kroko.HotWords) (HotWordsState, error) {
 		return HotWordsState{}, err
 	}
 	settings := struct {
-		Boost float64 `json:"boost"`
-	}{Boost: words.Boost}
+		Boost        float64 `json:"boost"`
+		Tokenization string  `json:"tokenization"`
+	}{Boost: words.Boost, Tokenization: words.Tokenization}
 	if err := s.store.SaveJSON("hotwords.json", settings); err != nil {
 		var restoreErr error
 		if readErr == nil {
@@ -150,7 +156,7 @@ func (s *HotWordsService) begin(model string, words kroko.HotWords) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.active, s.current = true, words
-	s.status = kroko.HotWordsStatus{Model: model, Mode: "starting"}
+	s.status = kroko.HotWordsStatus{Model: model, Mode: "starting", Tokenization: words.EffectiveTokenization()}
 }
 
 // ready stores the decoder's actual loading report without touching saved values.

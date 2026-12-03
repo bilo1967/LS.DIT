@@ -17,7 +17,7 @@ func TestHotWordsPortableFilesAndEmptyList(t *testing.T) {
 	if err != nil || initial != kroko.DefaultHotWords() {
 		t.Fatalf("unexpected defaults: %+v, %v", initial, err)
 	}
-	want := kroko.HotWords{Text: "Università di Bologna\nDIT", Boost: 2.5}
+	want := kroko.HotWords{Text: "Università di Bologna\nDIT", Boost: 2.5, Tokenization: "greedy"}
 	state, err := service.Save(kroko.HotWords{Text: "\ufeffUniversità di Bologna\r\nDIT\r\n", Boost: 2.5})
 	if err != nil || state.Active || state.Pending {
 		t.Fatalf("saving started a recognition session: %+v, %v", state, err)
@@ -35,8 +35,8 @@ func TestHotWordsPortableFilesAndEmptyList(t *testing.T) {
 		t.Fatal(err)
 	}
 	var saved map[string]any
-	if err := json.Unmarshal(settings, &saved); err != nil || len(saved) != 1 || saved["boost"] != 2.5 {
-		t.Fatalf("settings should contain only the global bias: %s, %v", settings, err)
+	if err := json.Unmarshal(settings, &saved); err != nil || len(saved) != 2 || saved["boost"] != 2.5 || saved["tokenization"] != "greedy" {
+		t.Fatalf("settings should contain the global bias and tokenization: %s, %v", settings, err)
 	}
 	want.Text = ""
 	if _, err := service.Save(want); err != nil {
@@ -116,11 +116,16 @@ func TestHotWordsStatusDoesNotExposeMutableSlices(t *testing.T) {
 
 func TestHotWordsSaveRollbackAndValidation(t *testing.T) {
 	service := &HotWordsService{store: portable.New(t.TempDir())}
-	original := kroko.HotWords{Text: "Lista precedente", Boost: 1.5}
+	original := kroko.HotWords{Text: "Lista precedente", Boost: 1.5, Tokenization: "greedy"}
 	if _, err := service.Save(original); err != nil {
 		t.Fatal(err)
 	}
-	for _, invalid := range []kroko.HotWords{{Text: "nuovo", Boost: 0}, {Text: "nuovo", Boost: math.NaN()}, {Text: "\x00", Boost: 1.5}} {
+	for _, invalid := range []kroko.HotWords{
+		{Text: "nuovo", Boost: 0},
+		{Text: "nuovo", Boost: math.NaN()},
+		{Text: "\x00", Boost: 1.5},
+		{Text: "nuovo", Boost: 1.5, Tokenization: "unknown"},
+	} {
 		if _, err := service.Save(invalid); err == nil {
 			t.Fatalf("invalid settings accepted: %+v", invalid)
 		}
@@ -155,5 +160,55 @@ func TestHotWordsWhitespaceDoesNotRequireRestart(t *testing.T) {
 	state, err := service.Save(words)
 	if err != nil || state.Pending {
 		t.Fatalf("equivalent spacing required restart: %+v, %v", state, err)
+	}
+}
+
+func TestHotWordsLegacySettingsUseGreedy(t *testing.T) {
+	service := &HotWordsService{store: portable.New(t.TempDir())}
+	if err := service.store.WriteFile("hotwords.json", []byte(`{"boost":2}`)); err != nil {
+		t.Fatal(err)
+	}
+	words, err := service.Load()
+	if err != nil || words.Boost != 2 || words.Tokenization != "greedy" {
+		t.Fatalf("legacy settings did not select greedy: %+v, %v", words, err)
+	}
+	// An omitted method and an explicit default are the same active configuration.
+	service.begin("64", kroko.HotWords{Boost: 2})
+	state, err := service.Save(words)
+	if err != nil || state.Pending || state.Status.Tokenization != "greedy" {
+		t.Fatalf("writing the default required a needless restart: %+v, %v", state, err)
+	}
+}
+
+func TestHotWordsTokenizationChangesWaitForNextRecognition(t *testing.T) {
+	service := &HotWordsService{store: portable.New(t.TempDir())}
+	words := kroko.HotWords{Text: "Giuseppe", Boost: 1.5, Tokenization: "dynamic"}
+	if _, err := service.Save(words); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := service.Load()
+	if err != nil || loaded != words {
+		t.Fatalf("the previous method did not round-trip: %+v, %v", loaded, err)
+	}
+	service.begin("64", loaded)
+	words.Tokenization = "greedy"
+	state, err := service.Save(words)
+	if err != nil || !state.Active || !state.Pending || state.Status.Tokenization != "dynamic" || state.Status.Mode != "starting" {
+		t.Fatalf("saving a method changed the pending startup snapshot: %+v, %v", state, err)
+	}
+	service.ready(kroko.HotWordsStatus{Model: "64", Mode: "loaded", Tokenization: "dynamic", Loaded: 3})
+	state, err = service.Status()
+	if err != nil || !state.Pending || state.Status.Tokenization != "dynamic" || state.Status.Loaded != 3 {
+		t.Fatalf("saved method was confused with the active report: %+v, %v", state, err)
+	}
+	service.end()
+	loaded, err = service.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.begin("64", loaded)
+	state, err = service.Status()
+	if err != nil || state.Pending || state.Status.Tokenization != "greedy" {
+		t.Fatalf("next session did not pick the saved method: %+v, %v", state, err)
 	}
 }

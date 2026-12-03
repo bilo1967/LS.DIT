@@ -28,7 +28,7 @@ La generazione delle risorse usa `winres/winres.json` e le icone nelle diverse r
 | Area | Verifica automatica |
 | --- | --- |
 | `internal/desktop/` | Configurazione, comandi vocali, salvataggio e stato delle hotword, diagnostica |
-| `internal/kroko/` | Configurazione del motore, modelli, vocabolario e tokenizzazione delle hotword, downloader e protocollo audio |
+| `internal/kroko/` | Configurazione del motore, modelli, vocabolario, Greedy e fallback sull'intera frase, metodo Dynamic, downloader e protocollo audio |
 | `internal/portable/` | Percorsi portatili e lettura/scrittura dei file |
 | `tests/` | Assemblaggio sottotitoli, log, ciclo del riconoscitore, editor comandi vocali/hotword, lettura locale dell'Interprete e proiezione |
 
@@ -72,11 +72,13 @@ Per i problemi di trascrizione confrontare i segmenti grezzi in `debug/kroko-fin
 ## Hotwords
 
 1. Nell'Interprete premere **Comandi vocali / hotwords** e passare tra le due schede. Aggiungere nomi ed espressioni nelle righe, cambiare bias tra 0,1 e 5, provare **Elimina** e **Cancella tutte**, poi **Annulla**: alla riapertura devono ricomparire i valori salvati. Il pulsante **Salva e chiudi** deve salvare entrambe le schede, preservando gli escape dei comandi vocali. Verificare che l'avviso del bias menzioni parole simili e allucinazioni.
-2. Salvare `Giuseppe` e bias 1,5, poi avviare Community 64-L. In **Stato modello** verificare vocabolario, sequenze generate e conferma del caricamento; accanto al modello deve comparire `.vocabulary.json`. Ripetere l'avvio con un modello già presente prima dell'aggiornamento: anche in questo caso deve essere preparata la cache del vocabolario.
+2. Salvare `Giuseppe` e bias 1,5, poi avviare Community 64-L. In **Stato modello** verificare vocabolario, metodo Greedy, sequenze generate e conferma del caricamento; accanto al modello deve comparire `.vocabulary.json`. Ripetere l'avvio con un modello già presente prima dell'aggiornamento: anche in questo caso deve essere preparata la cache del vocabolario. Un `hotwords.json` precedente senza `tokenization` deve usare Greedy.
 3. Durante il riconoscimento modificare lista o bias e salvare. Il microfono deve continuare a funzionare e il report attivo deve restare distinto dalle modifiche in attesa. **Sospendi invio/Riprendi invio** non deve applicarle. Interrompere e riavviare il riconoscimento: il nuovo stato deve corrispondere ai valori salvati, conservando sottotitoli, chat e collegamento.
 4. Cambiare modello e ripetere l'avvio; verificare che le sequenze provengano dal nuovo vocabolario. Ripetere con Pro 32-L e una chiave valida, verificando l'esportazione monouso dei token e il successivo riutilizzo della cache.
 5. Provare un'espressione non rappresentabile e controllare il relativo messaggio nello stato. **Cancella tutte**, seguito da salvataggio e riavvio del riconoscimento, deve disattivare le hotword. Dopo lo stop il report conservato deve essere indicato come ultimo avvio, non come decoder ancora attivo.
 6. Pronunciare un piccolo insieme ripetibile di nomi con e senza hotword. Annotare modello, lista e bias: il caricamento corretto delle sequenze non dimostra da solo un miglioramento del riconoscimento. Verificare anche la modalità esterna: Dragon, audio e video devono funzionare come prima.
+7. Confrontare Greedy e Dynamic usando lo stesso audio, modello, lista e bias. Impostare `"tokenization":"dynamic"` in `config/hotwords.json`, poi interrompere e riavviare il riconoscimento; ripetere con `greedy`. Verificare che un successivo salvataggio dall'editor conservi il metodo e che il cambio non alteri `hotwords-list.txt`. Annotare i risultati sull'audio separatamente dall'esito dei test di tokenizzazione e del report del runtime.
+8. Verificare nei test algoritmici una voce in cui Greedy si blocca ma Dynamic completa la frase: il fallback deve ricominciare dall'intera espressione e non conservare il prefisso greedy. Per una voce che attiva il fallback nel modello usato, controllare la segnalazione in **Stato modello** e le alternative caricate.
 
 ## Lettura dei sottotitoli per l'Interprete
 

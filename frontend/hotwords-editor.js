@@ -6,6 +6,7 @@ const invoke = (method, ...args) => callService("HotWordsService", method, ...ar
 const modelLabels = {"64": "Community 64-L", "128": "Community 128-L", pro32: "Pro 32-L"};
 const languageLabels = {IT: "Italiano", EN: "Inglese", ES: "Spagnolo", DE: "Tedesco", FR: "Francese",
   PT: "Portoghese", JP: "Giapponese", BG: "Bulgaro", PL: "Polacco", SV: "Svedese"};
+const tokenizationLabels = {greedy: "Longest match", dynamic: "Metodo precedente"};
 const minBoost = 0.1;
 const maxBoost = 5;
 
@@ -44,8 +45,9 @@ export function initHotWords({ dialog }) {
   const details = $("hotWordsDetails");
   const panel = $("hotWordsPanel");
   let loaded = false;
-  let saved = {text: "", boost: 1.5};
+  let saved = {text: "", boost: 1.5, tokenization: "greedy"};
   let boost = 1.5;
+  let tokenization = "greedy";
   let state = {active: false, pending: false, status: {mode: "inactive"}};
   let statusError = "";
   let generation = 0;
@@ -56,7 +58,7 @@ export function initHotWords({ dialog }) {
   // Serialize the draft separately from validation so input events cannot throw.
   function draft() {
     const text = [...rows.children].map(row => row.firstElementChild.value.trim()).filter(Boolean).join("\n");
-    return {text, boost};
+    return {text, boost, tokenization};
   }
 
   // Empty draft rows are harmless; an empty saved list disables managed hotwords.
@@ -130,6 +132,7 @@ export function initHotWords({ dialog }) {
     textElement(target, "p", descriptions[mode] || "Stato delle hotwords non disponibile.");
     if (!state.active && mode !== "inactive") textElement(target, "p", "Riconoscimento fermo. Il report si riferisce all'ultimo avvio.");
     if (state.pending) textElement(target, "p", "Questo report riguarda la lista già caricata. Le modifiche salvate sono in attesa del riavvio.");
+    if (Object.hasOwn(tokenizationLabels, status.tokenization)) textElement(target, "p", "Tokenizzazione: " + tokenizationLabels[status.tokenization]);
     if (status.vocabularySize) textElement(target, "p", `Vocabolario: ${status.vocabularySize} token.`);
     if (status.vocabularyWarning) textElement(target, "p", status.vocabularyWarning, "error");
     if (status.error) textElement(target, "p", status.error, "error");
@@ -138,6 +141,7 @@ export function initHotWords({ dialog }) {
       for (const entry of status.entries) {
         const row = document.createElement("li");
         textElement(row, "strong", entry.phrase || "");
+        if (entry.tokenization === "dynamic-fallback") textElement(row, "p", "Ripiego sul metodo precedente");
         for (const sequence of entry.sequences || []) textElement(row, "code", sequence);
         if (entry.error) textElement(row, "p", entry.error, "error");
         list.append(row);
@@ -188,9 +192,11 @@ export function initHotWords({ dialog }) {
     updateRows();
     const value = await invoke("Load");
     if (current !== generation || !dialog.open) return;
-    saved = {text: phrases(value.text).join("\n"), boost: Number(value.boost)};
+    saved = {text: phrases(value.text).join("\n"), boost: Number(value.boost), tokenization: value.tokenization || "greedy"};
     if (!Number.isFinite(saved.boost) || saved.boost <= 0) throw new Error("Il bias salvato non è valido.");
+    if (!Object.hasOwn(tokenizationLabels, saved.tokenization)) throw new Error("Il metodo di tokenizzazione salvato non è valido.");
     boost = sliderBoost(saved.boost);
+    tokenization = saved.tokenization;
     for (const phrase of phrases(saved.text)) addRow(phrase);
     slider.value = String(boost);
     $("hotWordsBoostValue").textContent = boost.toLocaleString("it-IT", {maximumFractionDigits: 1});

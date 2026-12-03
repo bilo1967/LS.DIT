@@ -54,7 +54,7 @@ func TestCommunityHotWordsRuntime(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
 	defer cancel()
 	model, err := ModelForID(defaultModel)
 	if err != nil {
@@ -65,21 +65,29 @@ func TestCommunityHotWordsRuntime(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	words := HotWords{Text: "Giuseppe", Boost: 1.5}
-	process, err := StartProcess(ctx, base, model, DefaultConfig(), "", words)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer process.Close()
-	status := process.HotWordsStatus()
-	if status.Mode != "loaded" || status.VocabularySize == 0 || len(status.Entries) != 1 || status.Error != "" || status.VocabularyWarning != "" {
-		t.Fatalf("runtime did not load the hotwords: %+v", status)
-	}
-	if status.Loaded == 0 || status.Loaded != len(status.Entries[0].Sequences) || status.Entries[0].Error != "" {
-		t.Fatalf("unexpected decoder sequence count: %+v", status)
-	}
-	if err := exerciseRuntimeStream(ctx, process); err != nil {
-		t.Fatalf("hotword decoder stream: %v", err)
+	for _, method := range []string{"greedy", "dynamic"} {
+		t.Run(method, func(t *testing.T) {
+			words := HotWords{Text: "Giuseppe", Boost: 1.5, Tokenization: method}
+			process, err := StartProcess(ctx, base, model, DefaultConfig(), "", words)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// Close this decoder before the next method reuses the cached model.
+			defer process.Close()
+			status := process.HotWordsStatus()
+			if status.Mode != "loaded" || status.Tokenization != method || status.VocabularySize == 0 || len(status.Entries) != 1 || status.Error != "" || status.VocabularyWarning != "" {
+				t.Fatalf("runtime did not load the hotwords: %+v", status)
+			}
+			if status.Loaded == 0 || status.Loaded != len(status.Entries[0].Sequences) || status.Entries[0].Tokenization != method || status.Entries[0].Error != "" {
+				t.Fatalf("unexpected decoder sequence count: %+v", status)
+			}
+			if method == "greedy" && status.Loaded != 1 {
+				t.Fatalf("greedy must load exactly one complete sequence: %+v", status)
+			}
+			if err := exerciseRuntimeStream(ctx, process); err != nil {
+				t.Fatalf("hotword decoder stream: %v", err)
+			}
+		})
 	}
 
 	if _, err := os.Stat(model.Path(base) + ".vocabulary.json"); err != nil {

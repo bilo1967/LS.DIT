@@ -97,11 +97,15 @@ L'applicazione fornisce un dizionario iniziale, modificabile nella scheda **Coma
 
 ## Hotwords: hotwords-list.txt e hotwords.json
 
-`config/hotwords-list.txt` contiene una parola o breve espressione per riga, in UTF-8. La lista è condivisa dai modelli; le sequenze di token vengono ricavate dal vocabolario del modello effettivamente avviato. In assenza dei file, l'applicazione usa una lista vuota e bias 1,5. `config/hotwords.json` conserva il bias globale:
+`config/hotwords-list.txt` contiene una parola o breve espressione per riga, in UTF-8. La lista è condivisa dai modelli; le sequenze di token vengono ricavate dal vocabolario del modello effettivamente avviato. In assenza dei file, l'applicazione usa una lista vuota, bias 1,5 e metodo `greedy`. `config/hotwords.json` conserva bias e metodo:
 
 ```json
-{"boost": 1.5}
+{"boost": 1.5, "tokenization": "greedy"}
 ```
+
+`tokenization` accetta `greedy` e `dynamic`; se manca, anche in un file precedente, viene usato `greedy`. Il primo sceglie il token valido più lungo da sinistra a destra. Se completa la frase produce una sola sequenza; altrimenti riprova l'intera frase con la precedente programmazione dinamica, fino a tre alternative. `dynamic` usa direttamente il metodo precedente. **Stato modello** segnala i fallback. Entrambi preservano normalizzazione NFC, maiuscole/minuscole e convenzioni di spazi e `▁`.
+
+Per un confronto, impostare `"tokenization":"dynamic"` nello stesso JSON, poi interrompere e riavviare il riconoscimento. Per tornare al default usare `greedy`. La scelta non ha un controllo nell'interfaccia e viene conservata quando l'editor salva lista e bias. Cambiare metodo non modifica la lista né il bias e non forza un riavvio del motore.
 
 Nella scheda **Hotwords**, **+ Aggiungi** inserisce una riga, **Elimina** rimuove quella selezionata e **Cancella tutte** svuota la lista in corso di editing. Queste operazioni diventano persistenti con **Salva e chiudi**, comune alle due schede; **Annulla** scarta le modifiche. Lo slider del bias va da 0,1 a 5, con passo 0,1 e valore iniziale 1,5. Una lista vuota disattiva le hotword. L'avviso dello slider è:
 

@@ -8,9 +8,9 @@ Attività aperte
   usando i microfoni e le reti di destinazione; includere avvio/stop,
   cambio modello, perdita del dispositivo e sessioni prolungate.
 - Misurare l'efficacia delle hotword su nomi ed espressioni reali,
-  confrontando la stessa lista con e senza bias. Verificare la prima
-  estrazione del vocabolario Pro e l'uso dei valori salvati al riavvio;
-  eventuali miglioramenti della tokenizzazione restano una fase successiva.
+  confrontando Greedy e Dynamic con lo stesso audio, modello, lista
+  e bias, oltre al confronto senza hotword. Verificare la prima
+  estrazione del vocabolario Pro e l'uso dei valori salvati al riavvio.
 - Completare le prove di proiezione: tema chiaro/scuro, trasparenza
   0/50/100%, cornice nativa, riapertura e passaggio tra video e testo.
 - Verificare su Windows la finestra di lettura dell'Interprete:
@@ -34,6 +34,11 @@ Attività aperte
 Cambiamenti significativi
 -------------------------
 
+- Tokenizzazione hotword Greedy predefinita: token valido più lungo
+  da sinistra a destra, con fallback sull'intera frase alla precedente
+  ricerca dinamica. Stato modello segnala il metodo e i fallback;
+  tokenization=dynamic in hotwords.json ripristina il metodo precedente.
+  Il cambio si applica al successivo avvio, senza modificare lista o bias.
 - Finestra di lettura dell'Interprete: testo definitivo cumulativo,
   correzioni e a capo, dimensione del carattere regolabile, cornice
   e permanenza in primo piano. L'icona nella barra del riconoscimento

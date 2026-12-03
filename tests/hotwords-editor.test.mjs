@@ -44,18 +44,18 @@ class Element {
 }
 
 // Native calls never expose a recognizer restart API to this controller.
-async function setup({words = "Università di Bologna\nDIT", boost = 1.5, active = false, status,
+async function setup({words = "Università di Bologna\nDIT", boost = 1.5, tokenization = "greedy", active = false, status,
   loadWords, saveWords, getStatus} = {}) {
   const elements = {};
   globalThis.document = {
     getElementById: id => elements[id] ||= new Element(),
     createElement: tag => new Element(tag)
   };
-  const persisted = {commands: [{t: "a capo", r: "\n"}, {t: "barra", r: "\\"}], words: {text: words, boost}};
+  const persisted = {commands: [{t: "a capo", r: "\n"}, {t: "barra", r: "\\"}], words: {text: words, boost, tokenization}};
   const calls = [];
   const logs = [];
   let pending = false;
-  const state = () => ({active, pending, status: status || {mode: active ? "loaded" : "inactive", loaded: 2}});
+  const state = () => ({active, pending, status: status || {mode: active ? "loaded" : "inactive", loaded: 2, tokenization}});
   globalThis.__voiceEditorCall = async (name, value) => {
     const method = name.split(".").slice(-2).join(".");
     calls.push([method, structuredClone(value)]);
@@ -113,7 +113,7 @@ test("rows preserve accents and case, serialize one phrase per line, and keep vo
   ui.elements.voiceCommandsRows.children[0].children[1].value = "\\n\\n";
   ui.elements.voiceCommandsRows.children[1].children[1].value = "\\\\n";
   await ui.submit();
-  assert.deepEqual(ui.persisted.words, {text: "Gabriele Carioli\nUniversità di Bologna", boost: 2.7});
+  assert.deepEqual(ui.persisted.words, {text: "Gabriele Carioli\nUniversità di Bologna", boost: 2.7, tokenization: "greedy"});
   assert.deepEqual(ui.persisted.commands, [{t: "a capo", r: "\n\n"}, {t: "barra", r: "\\n"}]);
 });
 
@@ -149,6 +149,52 @@ test("legacy bias above five becomes a consistent unsaved draft until Save", asy
   await ui.submit();
   assert.equal(ui.persisted.words.boost, 5);
   assert.match(ui.logs.at(-1)[0], /interrompi e riavvia/);
+});
+
+test("editing and cancelling a list or bias preserves the selected dynamic tokenizer", async () => {
+  const ui = await setup({tokenization: "dynamic", active: true});
+  await ui.open();
+  ui.elements.clearHotWords.onclick();
+  ui.elements.hotWordsBoost.value = "2.5";
+  ui.elements.hotWordsBoost.oninput();
+  ui.elements.cancelVoiceCommands.onclick();
+  assert.deepEqual(ui.persisted.words, {text: "Università di Bologna\nDIT", boost: 1.5, tokenization: "dynamic"});
+  assert.equal(ui.calls.some(([name]) => name.endsWith(".Save")), false);
+  await ui.open();
+  ui.elements.hotWordsRows.firstElementChild.firstElementChild.value = "Gabriele Carioli";
+  ui.elements.hotWordsBoost.value = "2.5";
+  ui.elements.hotWordsBoost.oninput();
+  await ui.submit();
+  assert.deepEqual(ui.persisted.words, {text: "Gabriele Carioli\nDIT", boost: 2.5, tokenization: "dynamic"});
+  assert.equal(ui.calls.some(([name]) => /Restart|Reload|Stop|Start/.test(name)), false);
+});
+
+test("a legacy payload without tokenization uses greedy without changing the report", async () => {
+  const ui = await setup({loadWords: async () => ({text: "DIT", boost: 1.5}),
+    status: {mode: "loaded", tokenization: "dynamic", entries: [{phrase: "DIT", tokenization: "dynamic", sequences: ["▁DIT"]}]}});
+  await ui.open();
+  assert.doesNotMatch(ui.elements.hotWordsNotice.textContent, /non salvate/);
+  assert.match(ui.elements.hotWordsStatus.textContent, /Tokenizzazione: Metodo precedente/);
+  assert.doesNotMatch(ui.elements.hotWordsStatus.textContent, /Ripiego/);
+  await ui.submit();
+  assert.deepEqual(ui.persisted.words, {text: "DIT", boost: 1.5, tokenization: "greedy"});
+});
+
+test("decoder status identifies fallback only on the affected entry, independent of saved settings", async () => {
+  const ui = await setup({tokenization: "dynamic", getStatus: async () => ({active: true, pending: true,
+    status: {mode: "loaded", tokenization: "greedy", entries: [
+      {phrase: "DIT", tokenization: "greedy", sequences: ["▁DIT"]},
+      {phrase: "Nome complesso", tokenization: "dynamic-fallback", sequences: ["▁Nome ▁complesso"]}
+    ]}})});
+  await ui.open();
+  const report = ui.elements.hotWordsStatus;
+  assert.match(report.textContent, /Tokenizzazione: Longest match/);
+  assert.doesNotMatch(report.textContent, /Tokenizzazione: Metodo precedente/);
+  assert.match(report.textContent, /lista già caricata.*modifiche salvate sono in attesa/);
+  const entries = report.children.find(child => child.tagName === "ul").children;
+  assert.doesNotMatch(entries[0].textContent, /Ripiego/);
+  assert.match(entries[1].textContent, /Ripiego sul metodo precedente/);
+  ui.elements.cancelVoiceCommands.onclick();
 });
 
 test("a list load failure cannot silently overwrite saved hotwords", async () => {

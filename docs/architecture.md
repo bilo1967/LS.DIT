@@ -33,7 +33,7 @@ I servizi Wails separano le responsabilità:
 
 - `ConfigService`: lettura e salvataggio di rete, preferenze, modello e chiave Pro.
 - `VoiceCommandsService`: dizionario delle espressioni pronunciate.
-- `HotWordsService`: lista e bias delle hotword, con stato dell'avvio attivo o precedente e modifiche in attesa.
+- `HotWordsService`: lista, bias e metodo di tokenizzazione delle hotword, con stato dell'avvio attivo o precedente e modifiche in attesa.
 - `ProjectionService`: ciclo della finestra indipendente, geometria, cornice e trasparenza.
 - `InterpreterPreviewService`: finestra di lettura dell'Interprete e ultimo snapshot locale, conservato anche prima dell'apertura.
 - `LogService`: file del registro per ruolo e sessione, attivi solo se esiste `logs/`.
@@ -66,7 +66,9 @@ Gli eventi e il prefisso peer `sadit-` sono identificatori di protocollo: restan
 
 Il loader condivide cache, download e validazione tra Community e Pro. Il server ascolta su loopback, viene avviato per la sessione di riconoscimento e riceve `--key` solo per i modelli Pro. Percorsi e controlli sono descritti in [kroko.md](kroko.md).
 
-Prima dell'avvio, il backend legge lista e bias delle hotword, recupera il vocabolario del modello e prepara le sequenze di token per il decoder. Il report del runtime conferma quante sequenze sono state caricate. Il salvataggio dall'editor aggiorna la configurazione; un riconoscimento già attivo mantiene le proprie impostazioni fino allo stop e al successivo avvio. La sospensione dell'invio non riavvia il processo. L'assemblaggio dei sottotitoli e il protocollo WebRTC rimangono indipendenti dalle hotword.
+Prima dell'avvio, il backend legge lista, bias e metodo di tokenizzazione delle hotword, recupera il vocabolario del modello e prepara le sequenze per il decoder. Il metodo predefinito `greedy` sceglie il token valido più lungo da sinistra a destra e produce una sola sequenza completa; se si blocca, la ricerca dinamica precedente riparte dall'intera frase e propone fino a tre alternative. Il metodo `dynamic` applica sempre quella ricerca. Entrambi conservano normalizzazione NFC, maiuscole/minuscole e convenzioni di spazi e `▁`; lista dell'utente e bias non vengono riscritti dalla tokenizzazione.
+
+Il report del runtime conferma quante sequenze sono state caricate; **Stato modello** indica anche il metodo e gli eventuali fallback. Il salvataggio dall'editor conserva la scelta del metodo senza aggiungere un controllo dedicato. Le modifiche a lista, bias o metodo entrano in uso al successivo avvio del riconoscimento; la sospensione dell'invio non riavvia il processo. L'assemblaggio dei sottotitoli e il protocollo WebRTC rimangono indipendenti dalle hotword.
 
 I risultati provvisori aggiornano una sola riga locale. Ogni segmento definitivo conserva gli spazi del motore: `kroko-assembler.js` ricompone il testo grezzo e applica comandi vocali e formattazione. I comandi possono attraversare il confine fra segmenti; per questo una nuova finalizzazione può correggere anche la parte conclusiva già mostrata.
 

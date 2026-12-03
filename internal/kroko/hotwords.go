@@ -14,19 +14,33 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// HotWords contains the editable phrase list and its global decoder bias.
+// HotWords contains the editable phrase list, tokenization and global decoder bias.
 type HotWords struct {
-	Text  string  `json:"text"`
-	Boost float64 `json:"boost"`
+	Text         string  `json:"text"`
+	Boost        float64 `json:"boost"`
+	Tokenization string  `json:"tokenization,omitempty"`
 }
 
 // DefaultHotWords starts with an empty list and the same bias as DIT.tafono.
 func DefaultHotWords() HotWords {
-	return HotWords{Boost: 1.5}
+	return HotWords{Boost: 1.5, Tokenization: "greedy"}
 }
 
-// Validate keeps the list UTF-8 and the bias representable by Kroko.
+// EffectiveTokenization applies the default to configurations saved before the option existed.
+func (words HotWords) EffectiveTokenization() string {
+	if words.Tokenization == "" {
+		return "greedy"
+	}
+	return words.Tokenization
+}
+
+// Validate checks the method, keeps the list UTF-8 and the bias representable by Kroko.
 func (words HotWords) Validate() error {
+	switch words.Tokenization {
+	case "", "greedy", "dynamic":
+	default:
+		return errors.New("Il metodo di tokenizzazione delle hotword non è valido.")
+	}
 	if !(float32(words.Boost) > 0) || words.Boost > math.MaxFloat32 {
 		return errors.New("Il bias delle hotword deve essere un numero positivo finito.")
 	}
@@ -38,11 +52,12 @@ func (words HotWords) Validate() error {
 
 // HotWordStatus reports the generated alternatives for one user-entered phrase.
 type HotWordStatus struct {
-	Line      int      `json:"line"`
-	Phrase    string   `json:"phrase"`
-	Score     float64  `json:"score"`
-	Sequences []string `json:"sequences,omitempty"`
-	Error     string   `json:"error,omitempty"`
+	Line         int      `json:"line"`
+	Phrase       string   `json:"phrase"`
+	Score        float64  `json:"score"`
+	Tokenization string   `json:"tokenization"`
+	Sequences    []string `json:"sequences,omitempty"`
+	Error        string   `json:"error,omitempty"`
 }
 
 // HotWordsStatus describes the vocabulary and the decoder confirmation for a session.
@@ -51,6 +66,7 @@ type HotWordsStatus struct {
 	VocabularySize    int             `json:"vocabularySize"`
 	VocabularyWarning string          `json:"vocabularyWarning,omitempty"`
 	Mode              string          `json:"mode"`
+	Tokenization      string          `json:"tokenization"`
 	Entries           []HotWordStatus `json:"entries,omitempty"`
 	Loaded            int             `json:"loaded"`
 	Error             string          `json:"error,omitempty"`
@@ -123,6 +139,40 @@ func segmentHotWord(phrase string, tokens map[string]int, wordBoundary bool) []t
 	return paths[0]
 }
 
+// segmentHotWordGreedy takes the longest valid prefix at each position.
+// A dead end discards the whole path so the caller can retry the phrase with DP.
+func segmentHotWordGreedy(phrase string, tokens map[string]int, wordBoundary bool) (tokenPath, bool) {
+	separator := ""
+	if wordBoundary {
+		separator = "▁"
+	}
+	words := strings.Fields(norm.NFC.String(phrase))
+	text := strings.Join(words, separator)
+	if wordBoundary {
+		text = separator + text
+	}
+	var sequence []string
+	var rank uint64
+	for offset := 0; offset < len(text); {
+		var longest string
+		var longestID int
+		for symbol, id := range tokens {
+			if len(symbol) <= len(longest) || strings.HasPrefix(symbol, "<") || strings.HasPrefix(symbol, ":") || !strings.HasPrefix(text[offset:], symbol) {
+				continue
+			}
+			// Two matching prefixes with equal byte lengths must be identical.
+			longest, longestID = symbol, id
+		}
+		if longest == "" {
+			return tokenPath{}, false
+		}
+		sequence = append(sequence, longest)
+		rank += uint64(longestID)
+		offset += len(longest)
+	}
+	return tokenPath{length: len(sequence), rank: rank, text: strings.Join(sequence, " ")}, true
+}
+
 // compileHotWords keeps phrase case and never treats user text as decoder options.
 func compileHotWords(words HotWords, tokens map[string]int) ([]HotWordStatus, string, int) {
 	var rows []HotWordStatus
@@ -140,9 +190,20 @@ func compileHotWords(words HotWords, tokens map[string]int) ([]HotWordStatus, st
 		if len(parts) == 0 {
 			continue
 		}
-		row := HotWordStatus{Line: index + 1, Score: words.Boost}
+		row := HotWordStatus{Line: index + 1, Score: words.Boost, Tokenization: words.EffectiveTokenization()}
 		row.Phrase = strings.Join(parts, " ")
-		for _, option := range segmentHotWord(row.Phrase, tokens, wordBoundary) {
+		var options []tokenPath
+		if row.Tokenization == "greedy" {
+			if path, ok := segmentHotWordGreedy(row.Phrase, tokens, wordBoundary); ok {
+				options = []tokenPath{path}
+			} else {
+				row.Tokenization = "dynamic-fallback"
+				options = segmentHotWord(row.Phrase, tokens, wordBoundary)
+			}
+		} else {
+			options = segmentHotWord(row.Phrase, tokens, wordBoundary)
+		}
+		for _, option := range options {
 			row.Sequences = append(row.Sequences, option.text)
 			file.WriteString(option.text + "\n")
 			count++
@@ -179,6 +240,7 @@ func confirmHotWords(path string, expected int, status *HotWordsStatus) {
 // prepareHotWords creates session-owned decoder files; the editable list stays untouched.
 func prepareHotWords(tempDir string, words HotWords, tokens map[string]int, canReport bool, status *HotWordsStatus) ([]string, string, int, func()) {
 	cleanup := func() {}
+	status.Tokenization = words.EffectiveTokenization()
 	if err := words.Validate(); err != nil {
 		status.Mode, status.Error = "error", err.Error()
 		return nil, "", 0, cleanup
