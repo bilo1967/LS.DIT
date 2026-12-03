@@ -44,6 +44,7 @@ Le credenziali sono memorizzate in chiaro. Non distribuire `signaling.json` con 
 | `common.role` | `interpreter` oppure `room` |
 | `interpreter.outputDeviceId` | Cuffie o uscita audio della Sala ascoltata dall'Interprete |
 | `interpreter.microphoneId` | Microfono locale usato da Kroko |
+| `interpreter.voiceEditorTab` | Ultima scheda dell'editor: `voiceCommands` (predefinita) oppure `hotWords`; ricordata anche al riavvio |
 | `room.inputDeviceId` | Ingresso audio trasmesso all'Interprete |
 | `room.hideProjectionTitlebar` | Nasconde la cornice nativa e il bordo DWM della proiezione |
 | `room.projectionAlwaysOnTop` | Mantiene la proiezione in primo piano |
@@ -107,7 +108,7 @@ L'applicazione fornisce un dizionario iniziale, modificabile nella scheda **Coma
 
 Per un confronto, impostare `"tokenization":"dynamic"` nello stesso JSON, poi interrompere e riavviare il riconoscimento. Per tornare al default usare `greedy`. La scelta non ha un controllo nell'interfaccia e viene conservata quando l'editor salva lista e bias. Cambiare metodo non modifica la lista né il bias e non forza un riavvio del motore.
 
-Nella scheda **Hotwords**, **+ Aggiungi** inserisce una riga, **Elimina** rimuove quella selezionata e **Cancella tutte** svuota la lista in corso di editing. Queste operazioni diventano persistenti con **Salva e chiudi**, comune alle due schede; **Annulla** scarta le modifiche. Lo slider del bias va da 0,1 a 5, con passo 0,1 e valore iniziale 1,5. Una lista vuota disattiva le hotword. L'avviso dello slider è:
+Nella scheda **Hotwords**, **+ Aggiungi** inserisce una riga; **INVIO** su una voce compilata mantiene aperto l'editor e passa a una nuova riga. **Elimina** rimuove la voce selezionata e **Cancella tutte** svuota la lista in corso di editing. Queste operazioni diventano persistenti con **Salva e chiudi**, comune alle due schede; **Annulla** scarta le modifiche. L'editor riapre l'ultima scheda utilizzata, anche dopo il riavvio dell'applicazione. Lo slider del bias va da 0,1 a 5, con passo 0,1 e valore iniziale 1,5. Una lista vuota disattiva le hotword. L'avviso dello slider è:
 
 > Un valore alto dà più priorità alle voci, ma rischia di modificare il riconoscimento di parole simili o determinare allucinazioni
 

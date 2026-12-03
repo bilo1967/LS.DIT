@@ -100,6 +100,12 @@ export function initHotWords({ dialog }) {
     input.placeholder = "Nome, sigla o breve frase";
     input.setAttribute("aria-label", "Hotword");
     input.oninput = updateNotice;
+    // Enter adds the next draft row instead of submitting the shared form.
+    input.onkeydown = event => {
+      if (event.key !== "Enter" || event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      if (input.value.trim() && !event.repeat) addDraftRow();
+    };
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "subtle";
@@ -227,12 +233,13 @@ export function initHotWords({ dialog }) {
 
   function close() { ++generation; clearTimeout(timer); }
   function show() { if (loaded) void refreshStatus(); }
-  $("addHotWord").onclick = () => {
+  function addDraftRow() {
     const row = addRow();
     updateRows();
     row.scrollIntoView({block: "nearest"});
     row.firstElementChild.focus();
-  };
+  }
+  $("addHotWord").onclick = addDraftRow;
   $("clearHotWords").onclick = () => { rows.replaceChildren(); updateRows(); };
   slider.oninput = () => {
     boost = sliderBoost(Number(slider.value));

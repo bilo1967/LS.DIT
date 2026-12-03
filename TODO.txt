@@ -34,6 +34,8 @@ Attività aperte
 Cambiamenti significativi
 -------------------------
 
+- Editor hotword: INVIO passa alla prossima voce senza salvare o chiudere;
+  ultima scheda utilizzata conservata nelle preferenze portatili.
 - Cancellazione dello stream audio: normalizzato il risultato anche
   quando il contesto interno riceve la cancellazione dopo il trasporto.
   Gli errori effettivi restano segnalati; aggiunta copertura di regressione.

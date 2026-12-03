@@ -882,7 +882,11 @@ const speech = initKrokoSpeech({
 });
 // Do not block role and Setup handlers on a native service invocation.
 // A stale or unresolved bridge response must not leave the whole UI inert.
-void initVoiceCommands({log}).then(commands => { voiceCommands = commands; })
+void initVoiceCommands({
+  log,
+  getEditorTab: () => preferences.interpreter?.voiceEditorTab,
+  saveEditorTab: value => savePrefs({interpreter:{voiceEditorTab:value}}),
+}).then(commands => { voiceCommands = commands; })
   .catch(error => failure("Non riesco a caricare i comandi vocali.", error));
 $("chooseInterpreter").onclick = () => newRole("interpreter");
 $("chooseRoom").onclick = () => newRole("room");

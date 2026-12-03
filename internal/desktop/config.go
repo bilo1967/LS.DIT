@@ -36,6 +36,7 @@ type Preferences struct {
 	Interpreter struct {
 		OutputDeviceID string `json:"outputDeviceId"`
 		MicrophoneID   string `json:"microphoneId"`
+		VoiceEditorTab string `json:"voiceEditorTab,omitempty"`
 	} `json:"interpreter"`
 	Room struct {
 		InputDeviceID          string            `json:"inputDeviceId"`

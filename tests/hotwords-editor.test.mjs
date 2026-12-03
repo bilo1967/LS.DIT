@@ -45,13 +45,13 @@ class Element {
 
 // Native calls never expose a recognizer restart API to this controller.
 async function setup({words = "Università di Bologna\nDIT", boost = 1.5, tokenization = "greedy", active = false, status,
-  loadWords, saveWords, getStatus} = {}) {
+  loadWords, saveWords, getStatus, editorTab, saveEditorTab} = {}) {
   const elements = {};
   globalThis.document = {
     getElementById: id => elements[id] ||= new Element(),
     createElement: tag => new Element(tag)
   };
-  const persisted = {commands: [{t: "a capo", r: "\n"}, {t: "barra", r: "\\"}], words: {text: words, boost, tokenization}};
+  const persisted = {commands: [{t: "a capo", r: "\n"}, {t: "barra", r: "\\"}], words: {text: words, boost, tokenization}, editorTab};
   const calls = [];
   const logs = [];
   let pending = false;
@@ -71,11 +71,93 @@ async function setup({words = "Università di Bologna\nDIT", boost = 1.5, tokeni
     }
     assert.fail("unexpected native operation: " + method);
   };
-  const controller = await initVoiceCommands({log: (...entry) => logs.push(entry)});
+  const controller = await initVoiceCommands({
+    log: (...entry) => logs.push(entry),
+    getEditorTab: () => persisted.editorTab,
+    saveEditorTab: async tab => {
+      if (saveEditorTab) await saveEditorTab(tab);
+      persisted.editorTab = tab;
+    },
+  });
   const open = () => elements.openVoiceCommands.onclick();
   const submit = () => elements.voiceCommandsForm.onsubmit({preventDefault() {}});
   return {controller, elements, persisted, calls, logs, open, submit};
 }
+
+// Text inputs implicitly submit the form unless their keyboard handler cancels it.
+async function pressEnter(ui, input, options = {}) {
+  let prevented = false;
+  input.onkeydown?.({key: "Enter", preventDefault() { prevented = true; }, ...options});
+  if (!prevented && !options.isComposing && options.keyCode !== 229) await ui.submit();
+  return prevented;
+}
+
+test("Enter adds only a draft row, skips empty rows and IME, and leaves Save explicit", async () => {
+  const ui = await setup({words: ""});
+  await ui.open();
+  ui.elements.hotWordsTab.onclick();
+  ui.elements.addHotWord.onclick();
+  const first = ui.elements.hotWordsRows.firstElementChild.firstElementChild;
+  first.value = "Forlì";
+  assert.equal(await pressEnter(ui, first, {isComposing: true}), false);
+  assert.equal(ui.elements.hotWordsRows.children.length, 1);
+  assert.equal(await pressEnter(ui, first, {keyCode: 229}), false);
+  assert.equal(ui.elements.hotWordsRows.children.length, 1);
+  assert.equal(await pressEnter(ui, first), true);
+  assert.equal(ui.elements.hotWordsRows.children.length, 2);
+  const second = ui.elements.hotWordsRows.children[1].firstElementChild;
+  assert.equal(second.focused, true);
+  second.value = "   ";
+  assert.equal(await pressEnter(ui, second), true);
+  assert.equal(await pressEnter(ui, first, {repeat: true}), true);
+  assert.equal(ui.elements.hotWordsRows.children.length, 2);
+  assert.equal(ui.elements.voiceCommandsDialog.open, true);
+  assert.equal(ui.persisted.words.text, "");
+  assert.equal(ui.calls.some(([name]) => name.endsWith(".Save")), false);
+  second.value = "DIT";
+  await ui.submit();
+  assert.equal(ui.persisted.words.text, "Forlì\nDIT");
+  assert.equal(ui.elements.voiceCommandsDialog.open, false);
+});
+
+test("the last tab survives Cancel, Save and a fresh editor without saving drafts", async () => {
+  const ui = await setup();
+  await ui.open();
+  assert.equal(ui.elements.voiceCommandsPanel.hidden, false);
+  ui.elements.hotWordsTab.onclick();
+  ui.elements.clearHotWords.onclick();
+  ui.elements.cancelVoiceCommands.onclick();
+  assert.equal(ui.persisted.editorTab, "hotWords");
+  assert.equal(ui.calls.some(([name]) => name.endsWith(".Save")), false);
+  await ui.open();
+  assert.equal(ui.elements.hotWordsPanel.hidden, false);
+  assert.equal(ui.elements.voiceCommandsPanel.hidden, true);
+  assert.equal(ui.elements.hotWordsRows.children.length, 2);
+  ui.elements.cancelVoiceCommands.onclick();
+  const restarted = await setup({editorTab: ui.persisted.editorTab});
+  await restarted.open();
+  assert.equal(restarted.elements.hotWordsTab.attributes["aria-selected"], "true");
+  restarted.elements.hotWordsTab.onkeydown({key: "ArrowLeft", preventDefault() {}});
+  assert.equal(restarted.persisted.editorTab, "voiceCommands");
+  await restarted.submit();
+  await restarted.open();
+  assert.equal(restarted.elements.voiceCommandsPanel.hidden, false);
+  restarted.elements.cancelVoiceCommands.onclick();
+});
+
+test("a failed tab preference save does not discard the draft or block reopening", async () => {
+  const ui = await setup({saveEditorTab: async () => { throw new Error("Disco non disponibile"); }});
+  await ui.open();
+  ui.elements.hotWordsTab.onclick();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(ui.elements.hotWordsPanel.hidden, false);
+  assert.equal(ui.elements.hotWordsRows.children.length, 2);
+  assert.match(ui.logs.at(-1)[0], /memorizzare la scheda/);
+  ui.elements.cancelVoiceCommands.onclick();
+  await ui.open();
+  assert.equal(ui.elements.hotWordsPanel.hidden, false);
+  ui.elements.cancelVoiceCommands.onclick();
+});
 
 test("Clear all is a draft change, Cancel restores it, and Save disables hotwords only", async () => {
   const ui = await setup({active: true});

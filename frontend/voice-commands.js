@@ -7,7 +7,7 @@ const $ = id => document.getElementById(id);
 const invoke = (method, ...args) => callService("VoiceCommandsService", method, ...args);
 
 // Load and edit the portable command dictionary; publish changes only after saving.
-export async function initVoiceCommands({ log }) {
+export async function initVoiceCommands({ log, getEditorTab = () => "voiceCommands", saveEditorTab = async () => {} }) {
   let commands = normalizeVoiceCommands(await invoke("Load"));
   const dialog = $("voiceCommandsDialog");
   const rows = $("voiceCommandsRows");
@@ -15,9 +15,13 @@ export async function initVoiceCommands({ log }) {
   const hotwords = initHotWords({ dialog });
   let opening = 0;
   let saving = false;
+  let lastTab;
 
-  // Accessible tabs keep both drafts alive until Save or Cancel.
-  function selectTab(selected) {
+  // Remember the visible tab independently of saving or cancelling the drafts.
+  function selectTab(selected, remember = true) {
+    selected = selected === "hotWords" ? "hotWords" : "voiceCommands";
+    const changed = selected !== lastTab;
+    lastTab = selected;
     for (const name of ["voiceCommands", "hotWords"]) {
       const active = name === selected;
       $(name + "Tab").setAttribute("aria-selected", String(active));
@@ -25,6 +29,8 @@ export async function initVoiceCommands({ log }) {
       $(name + "Panel").hidden = !active;
     }
     if (selected === "hotWords") hotwords.show();
+    if (remember && changed) void saveEditorTab(selected).catch(error =>
+      log("Non riesco a memorizzare la scheda dell'editor.", String(error.message || error), "error"));
   }
   for (const name of ["voiceCommands", "hotWords"]) {
     $(name + "Tab").onclick = () => selectTab(name);
@@ -68,7 +74,7 @@ export async function initVoiceCommands({ log }) {
     for (const item of commands) addRow(item);
     $("voiceCommandsError").textContent = "";
     saveButton.disabled = true;
-    selectTab("voiceCommands");
+    selectTab(lastTab ?? getEditorTab(), false);
     dialog.showModal();
     try {
       await hotwords.open();
