@@ -80,7 +80,7 @@ Per i problemi di trascrizione confrontare i segmenti grezzi in `debug/kroko-fin
 
 ## Lettura dei sottotitoli per l'Interprete
 
-1. In modalità integrata premere l'icona all'estrema destra della barra del riconoscimento. Verificare su Windows apertura non modale, cornice, spostamento, ridimensionamento e permanenza in primo piano. La finestra deve usare il tema chiaro principale, con i soli controlli **A− / A+** per il carattere, senza trasparenza o ritaglio.
+1. In modalità integrata premere l'icona all'estrema destra della barra del riconoscimento. Verificare su Windows apertura non modale, cornice, spostamento, ridimensionamento e permanenza in primo piano. La finestra deve usare il tema chiaro principale, con i soli controlli **A− / A+** per il carattere, senza trasparenza o ritaglio. I controlli devono restare sovrapposti in alto a destra, anche durante lo scorrimento, senza una barra che sottragga altezza al testo.
 2. Aprirla dopo alcune frasi: deve mostrare subito il testo definitivo già prodotto, conservando ritorni a capo e correzioni retroattive. I provvisori restano nel registro; nuove frasi e comandi vocali devono aggiornare lo stesso testo destinato alla Sala.
 3. Durante **Sospendi invio** pronunciare una frase: deve rimanere esclusa anche dalla lettura locale. Premere **Pulisci sottotitoli** mentre l'invio è sospeso: entrambe le visualizzazioni devono svuotarsi. Riprendere l'invio e controllare il testo successivo.
 4. Cambiare dimensione del carattere e geometria, chiudere con la **X** e riaprire dall'icona: testo e regolazioni devono essere conservati, e l'icona deve riflettere la visibilità effettiva.

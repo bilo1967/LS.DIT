@@ -32,7 +32,7 @@ I risultati provvisori compaiono solo nel registro dell'Interprete; la Sala rice
 
 ### Lettura dei sottotitoli per l'Interprete
 
-L'icona all'estrema destra della barra del riconoscimento apre una finestra di lettura indipendente, con cornice, spostabile, ridimensionabile e sempre in primo piano. Mostra il testo definitivo destinato alla Sala, conservando ritorni a capo e correzioni dei segmenti precedenti. I pulsanti **A− / A+** regolano la dimensione del carattere; lo stile chiaro è quello dell'interfaccia principale.
+L'icona all'estrema destra della barra del riconoscimento apre una finestra di lettura indipendente, con cornice, spostabile, ridimensionabile e sempre in primo piano. Mostra il testo definitivo destinato alla Sala, conservando ritorni a capo e correzioni dei segmenti precedenti. I pulsanti **A− / A+**, sempre visibili nell'angolo superiore destro dell'area del testo, regolano la dimensione del carattere senza occupare una barra separata; lo stile chiaro è quello dell'interfaccia principale.
 
 **Pulisci sottotitoli** svuota anche questa finestra durante la sospensione dell'invio; le frasi pronunciate mentre l'invio è sospeso restano escluse. La **X** nasconde la finestra e aggiorna l'icona: riaprendola si ritrovano testo e regolazioni. Stop e disconnessione conservano l'ultimo testo; una nuova sessione integrata riparte dal testo vuoto. Cambiare ruolo nasconde la finestra; chiudere l'applicazione chiude anche la finestra di lettura.
 

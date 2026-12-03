@@ -1,7 +1,7 @@
 html,body{height:100%}
 .interpreter-preview{display:flex;flex-direction:column;min-width:0;background:#fff}
 .interpreter-preview [hidden]{display:none!important}
-.preview-toolbar{display:flex;justify-content:flex-end;gap:6px;flex:none;padding:6px 10px;border-bottom:1px solid #d9e3ed;background:#f6f9fc}
+.preview-toolbar{position:absolute;top:6px;right:10px;z-index:1;display:flex;gap:6px}
 .preview-toolbar button{min-width:36px;padding:4px 8px;font-size:16px;line-height:1.4;font-weight:600}
 .preview-toolbar button:focus-visible,.preview-viewport:focus-visible{outline:2px solid #176a9f;outline-offset:-2px}
 .preview-stage{position:relative;flex:1;min-height:0}
