@@ -98,21 +98,37 @@ L'applicazione fornisce un dizionario iniziale, modificabile nella scheda **Coma
 
 ## Hotwords: hotwords-list.txt e hotwords.json
 
-`config/hotwords-list.txt` contiene una parola o breve espressione per riga, in UTF-8. La lista è condivisa dai modelli; le sequenze di token vengono ricavate dal vocabolario del modello effettivamente avviato. In assenza dei file, l'applicazione usa una lista vuota, bias 1,5 e metodo `greedy`. `config/hotwords.json` conserva bias e metodo:
+`config/hotwords-list.txt` contiene una parola o breve espressione per riga, in UTF-8, senza annotazioni numeriche. La lista è condivisa dai modelli; le sequenze di token vengono ricavate dal vocabolario del modello effettivamente avviato. In assenza dei file, l'applicazione usa una lista vuota, bias 1,5 e metodo `greedy`. `config/hotwords.json` conserva bias e metodo:
 
 ```json
 {"boost": 1.5, "tokenization": "greedy"}
 ```
 
+Il campo facoltativo `biases` associa un valore a singole espressioni della lista. Per esempio, con `Unione Ciechi`, `Cechi` e `cechi` presenti in `hotwords-list.txt`:
+
+```json
+{
+  "boost": 1.5,
+  "tokenization": "greedy",
+  "biases": {
+    "Unione Ciechi": 2,
+    "Cechi": -0.5,
+    "cechi": -0.5
+  }
+}
+```
+
+Ogni bias specifico sostituisce il globale e deve essere finito, tra −5 e 5. Una voce senza valore specifico eredita `boost`; **0** esclude soltanto quella voce dal decoder. Le chiavi sono normalizzate in NFC e con spazi singoli, preservando maiuscole e minuscole. I bias di voci eliminate dalla lista vengono rimossi al salvataggio. I file precedenti senza `biases` mantengono il comportamento globale. I valori nell'esempio sono una possibile prova, non una taratura verificata sul riconoscimento.
+
 `tokenization` accetta `greedy` e `dynamic`; se manca, anche in un file precedente, viene usato `greedy`. Il primo sceglie il token valido più lungo da sinistra a destra. Se completa la frase produce una sola sequenza; altrimenti riprova l'intera frase con la precedente programmazione dinamica, fino a tre alternative. `dynamic` usa direttamente il metodo precedente. **Stato modello** segnala i fallback. Entrambi preservano normalizzazione NFC, maiuscole/minuscole e convenzioni di spazi e `▁`.
 
 Per un confronto, impostare `"tokenization":"dynamic"` nello stesso JSON, poi interrompere e riavviare il riconoscimento. Per tornare al default usare `greedy`. La scelta non ha un controllo nell'interfaccia e viene conservata quando l'editor salva lista e bias. Cambiare metodo non modifica la lista né il bias e non forza un riavvio del motore.
 
-Nella scheda **Hotwords**, **+ Aggiungi** inserisce una riga; **INVIO** su una voce compilata mantiene aperto l'editor e passa a una nuova riga. **Elimina** rimuove la voce selezionata e **Cancella tutte** svuota la lista in corso di editing. Queste operazioni diventano persistenti con **Salva e chiudi**, comune alle due schede; **Annulla** scarta le modifiche. L'editor riapre l'ultima scheda utilizzata, anche dopo il riavvio dell'applicazione. Lo slider del bias va da 0,1 a 5, con passo 0,1 e valore iniziale 1,5. Una lista vuota disattiva le hotword. L'avviso dello slider è:
+Nella scheda **Hotwords**, **+ Aggiungi** inserisce una riga; **INVIO** nel testo o nel bias di una voce compilata mantiene aperto l'editor e passa a una nuova riga. Il campo bias accanto al testo è facoltativo: vuoto usa il globale, positivo favorisce, negativo penalizza, 0 disattiva la voce. Espressioni duplicate con bias diversi vengono segnalate prima del salvataggio. **Elimina** rimuove la voce selezionata e il suo bias; **Cancella tutte** svuota la lista in corso di editing. Queste operazioni diventano persistenti con **Salva e chiudi**, comune alle due schede; **Annulla** scarta le modifiche. L'editor riapre l'ultima scheda utilizzata, anche dopo il riavvio dell'applicazione. Lo slider globale va da 0,1 a 5, con passo 0,1 e valore iniziale 1,5. Una lista vuota o con tutte le voci a zero disattiva le hotword. L'avviso dello slider è:
 
 > Un valore alto dà più priorità alle voci, ma rischia di modificare il riconoscimento di parole simili o determinare allucinazioni
 
-Il salvataggio non interrompe un riconoscimento attivo. Le nuove hotword entrano in uso al prossimo **Avvia riconoscimento**, anche quando si è cambiato modello. **Sospendi invio** non ricarica il decoder. **Stato modello** distingue le impostazioni salvate in attesa dal report del processo attivo o dell'ultimo avvio; mostra vocabolario, sequenze generate, parole non rappresentabili e conferma del caricamento. L'estrazione del vocabolario e il report richiedono l'avvio del modello: il solo salvataggio non scarica o avvia Kroko.
+Il salvataggio non interrompe un riconoscimento attivo. Le nuove hotword e i bias entrano in uso al prossimo **Avvia riconoscimento**, anche quando si è cambiato modello. **Sospendi invio** non ricarica il decoder. **Stato modello** distingue le impostazioni salvate in attesa dal report del processo attivo o dell'ultimo avvio; mostra vocabolario, bias di ogni voce, voci disattivate, sequenze generate, parole non rappresentabili e conferma del caricamento. L'estrazione del vocabolario e il report richiedono l'avvio del modello: il solo salvataggio non scarica o avvia Kroko.
 
 Non è prevista una configurazione separata tramite `kroko-pro/parameters.json`: gli argomenti del runtime sono costruiti dall'applicazione. Dettagli su cache, tokenizzazione e decoder in [kroko.md](kroko.md).
 

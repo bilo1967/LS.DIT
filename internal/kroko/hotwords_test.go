@@ -41,6 +41,99 @@ func TestHotWordsValidation(t *testing.T) {
 	}
 }
 
+func TestHotWordBiasOverridesValidation(t *testing.T) {
+	for _, score := range []float64{-5, -0.5, 0, 0.1, 5} {
+		words := HotWords{Text: "Cechi", Boost: 1.5, Biases: map[string]float64{"Cechi": score}}
+		if err := words.Validate(); err != nil {
+			t.Errorf("valid per-phrase score %v was rejected: %v", score, err)
+		}
+	}
+	for _, score := range []float64{-5.1, 5.1, math.NaN(), math.Inf(-1), math.Inf(1), math.SmallestNonzeroFloat64, -math.SmallestNonzeroFloat64} {
+		words := HotWords{Boost: 1.5, Biases: map[string]float64{"Cechi": score}}
+		if err := words.Validate(); err == nil {
+			t.Errorf("accepted invalid per-phrase score %v", score)
+		}
+	}
+	for _, phrase := range []string{"", " ", " Unione Ciechi", "Unione  Ciechi", "Caffe\u0300", "bad\x00word", string([]byte{0xff})} {
+		words := HotWords{Boost: 1.5, Biases: map[string]float64{phrase: -0.5}}
+		if err := words.Validate(); err == nil {
+			t.Errorf("accepted invalid or non-normalized bias key %q", phrase)
+		}
+	}
+	if got := NormalizeHotWordPhrase(" \tCaffe\u0300   DIT\n"); got != "Caffè DIT" {
+		t.Fatalf("phrase normalization changed case or left spacing/Unicode variants: %q", got)
+	}
+}
+
+func TestCompileHotWordsMixesInheritedSignedAndDisabledBiases(t *testing.T) {
+	tokens := map[string]int{"▁Unione": 1, "▁Ciechi": 2, "▁Cechi": 3, "▁cechi": 4, "▁Caffè": 5, "▁DIT": 6}
+	for _, method := range []string{"greedy", "dynamic"} {
+		t.Run(method, func(t *testing.T) {
+			words := HotWords{Text: " Unione  Ciechi\nCechi\ncechi\nCaffe\u0300\nDIT", Boost: 1.5, Tokenization: method,
+				Biases: map[string]float64{"Unione Ciechi": 2.5, "Cechi": -0.5, "cechi": 0, "Caffè": -0.1}}
+			rows, generated, count := compileHotWords(words, tokens)
+			want := "▁Unione ▁Ciechi :2.5\n▁Cechi :-0.5\n▁Caffè :-0.1\n▁DIT\n"
+			if generated != want || count != 4 || len(rows) != 5 {
+				t.Fatalf("biases changed the token text, case or sequence count: %+v, %q, %d", rows, generated, count)
+			}
+			for i, score := range []float64{2.5, -0.5, 0, -0.1, 1.5} {
+				row := rows[i]
+				if row.Score != score || row.Error != "" || row.Tokenization != method || row.Disabled != (i == 2) {
+					t.Errorf("incorrect per-phrase report at %d: %+v", i, row)
+				}
+			}
+			if len(rows[2].Sequences) != 0 || !reflect.DeepEqual(rows[1].Sequences, []string{"▁Cechi"}) || rows[3].Phrase != "Caffè" {
+				t.Fatalf("status included a disabled sequence or lost the normalized phrase: %+v", rows)
+			}
+		})
+	}
+}
+
+func TestCompileHotWordsAppliesOverrideToAllDynamicAlternatives(t *testing.T) {
+	tokens := map[string]int{"▁abc": 1, "▁ab": 2, "cd": 3, "▁a": 4, "bcd": 5, "▁": 6, "abcd": 7}
+	for _, method := range []string{"greedy", "dynamic"} {
+		t.Run(method, func(t *testing.T) {
+			words := HotWords{Text: "abcd", Boost: 1.5, Tokenization: method, Biases: map[string]float64{"abcd": -0.2}}
+			rows, generated, count := compileHotWords(words, tokens)
+			want := "▁ab cd :-0.2\n▁a bcd :-0.2\n▁ abcd :-0.2\n"
+			if len(rows) != 1 || rows[0].Score != -0.2 || count != 3 || generated != want {
+				t.Fatalf("not every alternative received the override: %+v, %q, %d", rows, generated, count)
+			}
+			if method == "greedy" && rows[0].Tokenization != "dynamic-fallback" {
+				t.Fatalf("bias selection bypassed the complete-phrase fallback: %+v", rows[0])
+			}
+		})
+	}
+}
+
+func TestPrepareHotWordsZeroOverridesDisableWithoutHidingOtherErrors(t *testing.T) {
+	for _, text := range []string{"Cechi", "Cechi\nmissing"} {
+		t.Run(text, func(t *testing.T) {
+			base := t.TempDir()
+			status := HotWordsStatus{Mode: "off"}
+			words := HotWords{Text: text, Boost: 1.5, Biases: map[string]float64{"Cechi": 0}}
+			// An all-disabled list must not need a vocabulary or hotword-capable runtime.
+			var tokens map[string]int
+			if text != "Cechi" {
+				tokens = map[string]int{"▁DIT": 1}
+			}
+			args, report, count, cleanup := prepareHotWords(base, words, tokens, false, &status)
+			defer cleanup()
+			entries, err := os.ReadDir(base)
+			if len(args) != 0 || report != "" || count != 0 || len(entries) != 0 || err != nil || len(status.Entries) == 0 || !status.Entries[0].Disabled {
+				t.Fatalf("disabled entries generated runtime work or lost their report: %v %q %d %+v %v", args, report, count, status, err)
+			}
+			if text == "Cechi" {
+				if status.Mode != "off" || status.Error != "" {
+					t.Fatalf("a disabled list is not an error: %+v", status)
+				}
+			} else if status.Mode != "error" || len(status.Entries) != 2 || status.Entries[1].Error == "" {
+				t.Fatalf("a disabled entry hid an unrepresentable enabled phrase: %+v", status)
+			}
+		})
+	}
+}
+
 func TestHotWordsStatusIsAnIndependentSnapshot(t *testing.T) {
 	process := &Process{hotWords: HotWordsStatus{
 		Mode:    "loaded",

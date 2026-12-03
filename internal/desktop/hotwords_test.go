@@ -14,7 +14,7 @@ import (
 func TestHotWordsPortableFilesAndEmptyList(t *testing.T) {
 	service := &HotWordsService{store: portable.New(t.TempDir())}
 	initial, err := service.Load()
-	if err != nil || initial != kroko.DefaultHotWords() {
+	if err != nil || !reflect.DeepEqual(initial, kroko.DefaultHotWords()) {
 		t.Fatalf("unexpected defaults: %+v, %v", initial, err)
 	}
 	want := kroko.HotWords{Text: "Università di Bologna\nDIT", Boost: 2.5, Tokenization: "greedy"}
@@ -23,7 +23,7 @@ func TestHotWordsPortableFilesAndEmptyList(t *testing.T) {
 		t.Fatalf("saving started a recognition session: %+v, %v", state, err)
 	}
 	got, err := service.Load()
-	if err != nil || got != want {
+	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("portable data did not round-trip: %+v, %v", got, err)
 	}
 	list, err := service.store.ReadFile("hotwords-list.txt")
@@ -43,8 +43,115 @@ func TestHotWordsPortableFilesAndEmptyList(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err = service.Load()
-	if err != nil || got != want {
+	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("empty list did not persist: %+v, %v", got, err)
+	}
+}
+
+func TestHotWordsEntryBiasesRoundTripWithoutChangingThePlainList(t *testing.T) {
+	service := &HotWordsService{store: portable.New(t.TempDir())}
+	words := kroko.HotWords{
+		Text:         "Unione Ciechi\nCechi\ncechi\nForlì\nInattiva\nDIT",
+		Boost:        1.5,
+		Tokenization: "dynamic",
+		Biases: map[string]float64{
+			" Unione   Ciechi ": 2,
+			"Cechi":             -0.5,
+			"cechi":             -0.4,
+			"Forli\u0300":       -0.2,
+			"Inattiva":          0,
+			"Voce rimossa":      -1,
+		},
+	}
+	state, err := service.Save(words)
+	if err != nil || state.Active || state.Pending {
+		t.Fatalf("saving entry biases changed the recognizer: %+v, %v", state, err)
+	}
+	want := words
+	want.Biases = map[string]float64{"Unione Ciechi": 2, "Cechi": -0.5, "cechi": -0.4, "Forlì": -0.2, "Inattiva": 0}
+	got, err := service.Load()
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("entry biases did not round-trip: %+v, %v", got, err)
+	}
+	list, err := service.store.ReadFile("hotwords-list.txt")
+	if err != nil || string(list) != words.Text+"\n" {
+		t.Fatalf("scores leaked into the editable list: %q, %v", list, err)
+	}
+	settings, err := service.store.ReadFile("hotwords.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var saved struct {
+		Biases map[string]float64 `json:"biases"`
+	}
+	if err := json.Unmarshal(settings, &saved); err != nil || !reflect.DeepEqual(saved.Biases, want.Biases) {
+		t.Fatalf("entry biases were not stored in JSON: %s, %v", settings, err)
+	}
+	words.Text = ""
+	if _, err := service.Save(words); err != nil {
+		t.Fatal(err)
+	}
+	got, err = service.Load()
+	if err != nil || got.Text != "" || len(got.Biases) != 0 {
+		t.Fatalf("clearing the list retained obsolete entry biases: %+v, %v", got, err)
+	}
+}
+
+func TestHotWordsEntryBiasChangesWaitForRestartAndKeepTheSnapshot(t *testing.T) {
+	service := &HotWordsService{store: portable.New(t.TempDir())}
+	words := kroko.HotWords{Text: "Cechi", Boost: 1.5, Biases: map[string]float64{"Cechi": -0.5}}
+	if _, err := service.Save(words); err != nil {
+		t.Fatal(err)
+	}
+	service.begin("64", words)
+	service.ready(kroko.HotWordsStatus{Model: "64", Mode: "loaded", Loaded: 1,
+		Entries: []kroko.HotWordStatus{{Phrase: "Cechi", Score: -0.5, Sequences: []string{"▁Cechi"}}}})
+	words.Biases["Cechi"] = -0.8
+	state, err := service.Save(words)
+	if err != nil || !state.Active || !state.Pending || state.Status.Entries[0].Score != -0.5 {
+		t.Fatalf("saving a bias mutated the active snapshot: %+v, %v", state, err)
+	}
+	// Removing an override is also a decoder change: the word inherits the global.
+	words.Biases = nil
+	state, err = service.Save(words)
+	if err != nil || !state.Pending {
+		t.Fatalf("removing an override did not wait for restart: %+v, %v", state, err)
+	}
+	service.end()
+	loaded, err := service.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	service.begin("64", loaded)
+	state, err = service.Status()
+	if err != nil || state.Pending {
+		t.Fatalf("new session did not take the saved biases: %+v, %v", state, err)
+	}
+}
+
+func TestHotWordsEntryBiasValidationDoesNotOverwriteFiles(t *testing.T) {
+	service := &HotWordsService{store: portable.New(t.TempDir())}
+	original := kroko.HotWords{Text: "Cechi", Boost: 1.5, Tokenization: "greedy", Biases: map[string]float64{"Cechi": -0.5}}
+	if _, err := service.Save(original); err != nil {
+		t.Fatal(err)
+	}
+	for _, biases := range []map[string]float64{
+		{"Cechi": math.NaN()},
+		{"Cechi": math.Inf(-1)},
+		{"Cechi": -5.1},
+		{"Cechi": 5.1},
+		{"Cechi": -0.5, " Cechi ": -0.8},
+		{"\xff": -0.5},
+	} {
+		words := original
+		words.Biases = biases
+		if _, err := service.Save(words); err == nil {
+			t.Fatalf("invalid entry biases accepted: %+v", biases)
+		}
+		got, err := service.Load()
+		if err != nil || !reflect.DeepEqual(got, original) {
+			t.Fatalf("invalid save replaced the existing files: %+v, %v", got, err)
+		}
 	}
 }
 
@@ -187,7 +294,7 @@ func TestHotWordsTokenizationChangesWaitForNextRecognition(t *testing.T) {
 		t.Fatal(err)
 	}
 	loaded, err := service.Load()
-	if err != nil || loaded != words {
+	if err != nil || !reflect.DeepEqual(loaded, words) {
 		t.Fatalf("the previous method did not round-trip: %+v, %v", loaded, err)
 	}
 	service.begin("64", loaded)

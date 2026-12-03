@@ -3,6 +3,7 @@ package kroko
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -14,11 +15,12 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// HotWords contains the editable phrase list, tokenization and global decoder bias.
+// HotWords contains the phrase list, tokenizer and optional per-phrase biases.
 type HotWords struct {
-	Text         string  `json:"text"`
-	Boost        float64 `json:"boost"`
-	Tokenization string  `json:"tokenization,omitempty"`
+	Text         string             `json:"text"`
+	Boost        float64            `json:"boost"`
+	Tokenization string             `json:"tokenization,omitempty"`
+	Biases       map[string]float64 `json:"biases,omitempty"`
 }
 
 // DefaultHotWords starts with an empty list and the same bias as DIT.tafono.
@@ -34,6 +36,11 @@ func (words HotWords) EffectiveTokenization() string {
 	return words.Tokenization
 }
 
+// NormalizeHotWordPhrase keeps case while unifying whitespace and Unicode form.
+func NormalizeHotWordPhrase(phrase string) string {
+	return strings.Join(strings.Fields(norm.NFC.String(phrase)), " ")
+}
+
 // Validate checks the method, keeps the list UTF-8 and the bias representable by Kroko.
 func (words HotWords) Validate() error {
 	switch words.Tokenization {
@@ -47,6 +54,14 @@ func (words HotWords) Validate() error {
 	if !utf8.ValidString(words.Text) || strings.ContainsRune(words.Text, '\x00') {
 		return errors.New("La lista delle hotword deve contenere testo UTF-8 valido.")
 	}
+	for phrase, score := range words.Biases {
+		if !utf8.ValidString(phrase) || strings.ContainsRune(phrase, '\x00') || phrase == "" || NormalizeHotWordPhrase(phrase) != phrase {
+			return errors.New("Le espressioni associate ai bias devono essere testo UTF-8 valido con spazi normalizzati.")
+		}
+		if math.IsNaN(score) || math.IsInf(score, 0) || score < -5 || score > 5 || score != 0 && float32(score) == 0 {
+			return fmt.Errorf("Il bias di %q deve essere un numero finito tra -5 e 5.", phrase)
+		}
+	}
 	return nil
 }
 
@@ -55,6 +70,7 @@ type HotWordStatus struct {
 	Line         int      `json:"line"`
 	Phrase       string   `json:"phrase"`
 	Score        float64  `json:"score"`
+	Disabled     bool     `json:"disabled,omitempty"`
 	Tokenization string   `json:"tokenization"`
 	Sequences    []string `json:"sequences,omitempty"`
 	Error        string   `json:"error,omitempty"`
@@ -186,12 +202,21 @@ func compileHotWords(words HotWords, tokens map[string]int) ([]HotWordStatus, st
 		}
 	}
 	for index, line := range strings.Split(words.Text, "\n") {
-		parts := strings.Fields(line)
-		if len(parts) == 0 {
+		phrase := NormalizeHotWordPhrase(line)
+		if phrase == "" {
 			continue
 		}
-		row := HotWordStatus{Line: index + 1, Score: words.Boost, Tokenization: words.EffectiveTokenization()}
-		row.Phrase = strings.Join(parts, " ")
+		row := HotWordStatus{Line: index + 1, Phrase: phrase, Score: words.Boost, Tokenization: words.EffectiveTokenization()}
+		score, explicit := words.Biases[phrase]
+		if explicit {
+			row.Score = score
+			// Kroko treats :0 as inheritance; omit the phrase to make zero neutral.
+			if score == 0 {
+				row.Disabled = true
+				rows = append(rows, row)
+				continue
+			}
+		}
 		var options []tokenPath
 		if row.Tokenization == "greedy" {
 			if path, ok := segmentHotWordGreedy(row.Phrase, tokens, wordBoundary); ok {
@@ -205,7 +230,11 @@ func compileHotWords(words HotWords, tokens map[string]int) ([]HotWordStatus, st
 		}
 		for _, option := range options {
 			row.Sequences = append(row.Sequences, option.text)
-			file.WriteString(option.text + "\n")
+			file.WriteString(option.text)
+			if explicit {
+				file.WriteString(" :" + strconv.FormatFloat(row.Score, 'g', -1, 32))
+			}
+			file.WriteByte('\n')
 			count++
 		}
 		if len(row.Sequences) == 0 {
@@ -248,11 +277,15 @@ func prepareHotWords(tempDir string, words HotWords, tokens map[string]int, canR
 	if strings.TrimSpace(words.Text) == "" {
 		return nil, "", 0, cleanup
 	}
+	entries, data, count := compileHotWords(words, tokens)
+	if slices.IndexFunc(entries, func(row HotWordStatus) bool { return !row.Disabled }) == -1 {
+		status.Mode, status.Entries = "off", entries
+		return nil, "", 0, cleanup
+	}
 	if len(tokens) == 0 {
 		status.Mode, status.Error = "error", "Il vocabolario del modello attivo non è disponibile."
 		return nil, "", 0, cleanup
 	}
-	entries, data, count := compileHotWords(words, tokens)
 	status.Entries = entries
 	if count == 0 {
 		status.Mode, status.Error = "error", "Nessuna hotword può essere rappresentata dal modello attivo."

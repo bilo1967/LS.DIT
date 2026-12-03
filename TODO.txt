@@ -11,6 +11,8 @@ Attività aperte
   confrontando Greedy e Dynamic con lo stesso audio, modello, lista
   e bias, oltre al confronto senza hotword. Verificare la prima
   estrazione del vocabolario Pro e l'uso dei valori salvati al riavvio.
+  Includere bias negativi per voce, in particolare Unione Ciechi/Cechi,
+  distinguendo l'accettazione del decoder dall'effetto sull'audio.
 - Completare le prove di proiezione: tema chiaro/scuro, trasparenza
   0/50/100%, cornice nativa, riapertura e passaggio tra video e testo.
 - Verificare su Windows la finestra di lettura dell'Interprete:
@@ -34,6 +36,10 @@ Attività aperte
 Cambiamenti significativi
 -------------------------
 
+- Bias facoltativo per singola espressione, da -5 a 5: vuoto eredita
+  il globale, negativo penalizza, zero disattiva la voce. Pesi salvati
+  in hotwords.json, lista testuale invariata; applicazione al riavvio
+  del riconoscimento. Report e smoke runtime coprono anche i valori firmati.
 - Editor hotword: INVIO passa alla prossima voce senza salvare o chiudere;
   ultima scheda utilizzata conservata nelle preferenze portatili.
 - Cancellazione dello stream audio: normalizzato il risultato anche

@@ -67,7 +67,8 @@ func TestCommunityHotWordsRuntime(t *testing.T) {
 	}
 	for _, method := range []string{"greedy", "dynamic"} {
 		t.Run(method, func(t *testing.T) {
-			words := HotWords{Text: "Giuseppe", Boost: 1.5, Tokenization: method}
+			words := HotWords{Text: "Giuseppe\nUnione Ciechi\nCechi\ncechi", Boost: 1.5, Tokenization: method,
+				Biases: map[string]float64{"Unione Ciechi": 2, "Cechi": -0.5, "cechi": 0}}
 			process, err := StartProcess(ctx, base, model, DefaultConfig(), "", words)
 			if err != nil {
 				t.Fatal(err)
@@ -75,14 +76,22 @@ func TestCommunityHotWordsRuntime(t *testing.T) {
 			// Close this decoder before the next method reuses the cached model.
 			defer process.Close()
 			status := process.HotWordsStatus()
-			if status.Mode != "loaded" || status.Tokenization != method || status.VocabularySize == 0 || len(status.Entries) != 1 || status.Error != "" || status.VocabularyWarning != "" {
+			if status.Mode != "loaded" || status.Tokenization != method || status.VocabularySize == 0 || len(status.Entries) != 4 || status.Error != "" || status.VocabularyWarning != "" {
 				t.Fatalf("runtime did not load the hotwords: %+v", status)
 			}
-			if status.Loaded == 0 || status.Loaded != len(status.Entries[0].Sequences) || status.Entries[0].Tokenization != method || status.Entries[0].Error != "" {
-				t.Fatalf("unexpected decoder sequence count: %+v", status)
+			count := 0
+			for i, score := range []float64{1.5, 2, -0.5, 0} {
+				entry := status.Entries[i]
+				if entry.Score != score || entry.Error != "" || entry.Disabled != (i == 3) || (len(entry.Sequences) == 0) != entry.Disabled {
+					t.Fatalf("runtime did not retain the signed/inherited/disabled entry: %+v", entry)
+				}
+				count += len(entry.Sequences)
 			}
-			if method == "greedy" && status.Loaded != 1 {
-				t.Fatalf("greedy must load exactly one complete sequence: %+v", status)
+			if status.Loaded == 0 || status.Loaded != count || status.Entries[0].Tokenization != method {
+				t.Fatalf("decoder did not confirm every enabled sequence: %+v", status)
+			}
+			if method == "greedy" && len(status.Entries[0].Sequences) != 1 {
+				t.Fatalf("greedy must load exactly one complete sequence for Giuseppe: %+v", status)
 			}
 			if err := exerciseRuntimeStream(ctx, process); err != nil {
 				t.Fatalf("hotword decoder stream: %v", err)

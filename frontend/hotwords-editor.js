@@ -29,6 +29,11 @@ function phrases(text) {
   return String(text ?? "").split(/\r\n?|\n/).map(line => line.trim()).filter(Boolean);
 }
 
+// Match the backend's phrase keys while preserving case and the visible spelling.
+function phraseKey(text) {
+  return String(text).trim().normalize("NFC").replace(/\p{White_Space}+/gu, " ").replace(/^ | $/g, "");
+}
+
 // Keep user text and runtime diagnostics out of HTML parsing.
 function textElement(parent, tag, text, className = "") {
   const element = document.createElement(tag);
@@ -57,14 +62,38 @@ export function initHotWords({ dialog }) {
 
   // Serialize the draft separately from validation so input events cannot throw.
   function draft() {
-    const text = [...rows.children].map(row => row.firstElementChild.value.trim()).filter(Boolean).join("\n");
-    return {text, boost, tokenization};
+    const text = [];
+    const biases = new Map();
+    for (const row of rows.children) {
+      const phrase = row.firstElementChild.value.trim();
+      const field = row.children[1];
+      const specific = field.value.trim();
+      if (phrase) text.push(phrase);
+      if (specific || field.validity?.badInput) biases.set(phraseKey(phrase), specific ? Number(specific) : NaN);
+    }
+    const value = {text: text.join("\n"), boost, tokenization};
+    if (biases.size) value.biases = Object.fromEntries(biases);
+    return value;
   }
 
   // Empty draft rows are harmless; an empty saved list disables managed hotwords.
   function read() {
     if (!loaded) throw new Error("Attendi il caricamento delle hotwords prima di salvare.");
     if (!Number.isFinite(boost) || boost < minBoost || boost > maxBoost) throw new Error("Il bias deve essere compreso tra 0,1 e 5.");
+    const seen = new Map();
+    for (const row of rows.children) {
+      const phrase = phraseKey(row.firstElementChild.value);
+      const field = row.children[1];
+      const raw = field.value.trim();
+      if (!phrase && (raw || field.validity?.badInput)) throw new Error("Inserisci una hotword per il bias specificato oppure svuota il bias.");
+      if (!phrase) continue;
+      const specific = raw ? Number(raw) : undefined;
+      if (field.validity?.badInput || (specific !== undefined && (!Number.isFinite(specific) || Math.abs(specific) > maxBoost)))
+        throw new Error(`Il bias di «${phrase}» deve essere compreso tra -5 e 5, oppure lasciato vuoto.`);
+      if (seen.has(phrase) && seen.get(phrase) !== specific)
+        throw new Error(`La voce «${phrase}» compare più volte con bias diversi.`);
+      seen.set(phrase, specific);
+    }
     const value = draft();
     if (value.text.includes("\0")) throw new Error("Le hotwords contengono un carattere non valido.");
     return value;
@@ -91,7 +120,7 @@ export function initHotWords({ dialog }) {
   }
 
   // Input rows make individual removal and clearing a conference list immediate.
-  function addRow(value = "") {
+  function addRow(value = "", specificBias) {
     const row = document.createElement("div");
     row.className = "hotwords-row";
     const input = document.createElement("input");
@@ -106,12 +135,25 @@ export function initHotWords({ dialog }) {
       event.preventDefault();
       if (input.value.trim() && !event.repeat) addDraftRow();
     };
+    const bias = document.createElement("input");
+    bias.type = "number";
+    bias.className = "hotwords-row-bias";
+    bias.min = String(-maxBoost);
+    bias.max = String(maxBoost);
+    bias.step = "any";
+    bias.value = specificBias === undefined ? "" : String(specificBias);
+    bias.placeholder = "Globale";
+    bias.title = "Vuoto: bias globale; positivo: favorisce; negativo: penalizza; 0: disattiva la voce.";
+    bias.setAttribute("aria-label", "Bias della voce (vuoto: globale)");
+    bias.setAttribute("aria-describedby", "hotWordsRowBiasHelp");
+    bias.oninput = updateNotice;
+    bias.onkeydown = input.onkeydown;
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "subtle";
     remove.textContent = "Elimina";
     remove.onclick = () => { row.remove(); updateRows(); };
-    row.append(input, remove);
+    row.append(input, bias, remove);
     rows.append(row);
     return row;
   }
@@ -130,7 +172,7 @@ export function initHotWords({ dialog }) {
     const descriptions = {
       inactive: "Avvia il riconoscimento per verificare il caricamento delle hotwords.",
       starting: "Caricamento del modello in corso.",
-      off: "Hotwords disattivate: la lista caricata è vuota.",
+      off: "Hotwords disattivate: nessuna voce attiva.",
       loaded: `${Number(status.loaded) || 0} sequenze caricate nel decoder.`,
       error: "Le hotwords non sono state caricate correttamente.",
       unconfirmed: "Il decoder non ha confermato il caricamento delle hotwords."
@@ -147,6 +189,8 @@ export function initHotWords({ dialog }) {
       for (const entry of status.entries) {
         const row = document.createElement("li");
         textElement(row, "strong", entry.phrase || "");
+        if (entry.disabled) textElement(row, "p", "Voce disattivata (bias 0).");
+        else if (Number.isFinite(entry.score)) textElement(row, "p", "Bias: " + entry.score.toLocaleString("it-IT", {maximumSignificantDigits: 6}));
         if (entry.tokenization === "dynamic-fallback") textElement(row, "p", "Ripiego sul metodo precedente");
         for (const sequence of entry.sequences || []) textElement(row, "code", sequence);
         if (entry.error) textElement(row, "p", entry.error, "error");
@@ -201,9 +245,21 @@ export function initHotWords({ dialog }) {
     saved = {text: phrases(value.text).join("\n"), boost: Number(value.boost), tokenization: value.tokenization || "greedy"};
     if (!Number.isFinite(saved.boost) || saved.boost <= 0) throw new Error("Il bias salvato non è valido.");
     if (!Object.hasOwn(tokenizationLabels, saved.tokenization)) throw new Error("Il metodo di tokenizzazione salvato non è valido.");
+    if (value.biases != null && (typeof value.biases !== "object" || Array.isArray(value.biases)))
+      throw new Error("I bias delle singole voci non sono validi.");
     boost = sliderBoost(saved.boost);
     tokenization = saved.tokenization;
-    for (const phrase of phrases(saved.text)) addRow(phrase);
+    const biases = new Map();
+    for (const phrase of phrases(saved.text)) {
+      const key = phraseKey(phrase);
+      const specific = Object.hasOwn(value.biases || {}, key) ? value.biases[key] : undefined;
+      if (specific !== undefined) {
+        if (!Number.isFinite(specific) || Math.abs(specific) > maxBoost) throw new Error(`Il bias salvato di «${phrase}» non è valido.`);
+        biases.set(key, specific);
+      }
+      addRow(phrase, specific);
+    }
+    if (biases.size) saved.biases = Object.fromEntries(biases);
     slider.value = String(boost);
     $("hotWordsBoostValue").textContent = boost.toLocaleString("it-IT", {maximumFractionDigits: 1});
     loaded = true;

@@ -40,7 +40,7 @@ go test ./internal/kroko -count=1 -timeout 10m -run '^(TestCommunityRuntime|Test
 Remove-Item Env:LSDIT_KROKO_SMOKE
 ```
 
-Richiedono Windows e il runtime hotword; scaricano il modello Community se assente. Controllano avvio senza chiave, scambio audio/terminazione, cache del vocabolario, sequenze generate e conferma del decoder per la hotword `Giuseppe`. Non misurano la qualità della trascrizione parlata. In CI il modello e la cache dei test vengono rimossi da `dist/` prima dell'upload; il pacchetto resta senza pesi. Questi test vengono saltati quando `LSDIT_KROKO_SMOKE` non è impostata.
+Richiedono Windows e il runtime hotword; scaricano il modello Community se assente. Controllano avvio senza chiave, scambio audio/terminazione, cache del vocabolario, sequenze generate e conferma del decoder. Nelle due esecuzioni Greedy/Dynamic lo smoke include `Giuseppe` con bias ereditato, `Unione Ciechi` con +2, `Cechi` con −0,5 e `cechi` con zero (omessa dal decoder). Non misurano la qualità della trascrizione parlata. In CI il modello e la cache dei test vengono rimossi da `dist/` prima dell'upload; il pacchetto resta senza pesi. Questi test vengono saltati quando `LSDIT_KROKO_SMOKE` non è impostata.
 
 ## Sessione su due postazioni
 
@@ -79,6 +79,8 @@ Per i problemi di trascrizione confrontare i segmenti grezzi in `debug/kroko-fin
 6. Pronunciare un piccolo insieme ripetibile di nomi con e senza hotword. Annotare modello, lista e bias: il caricamento corretto delle sequenze non dimostra da solo un miglioramento del riconoscimento. Verificare anche la modalità esterna: Dragon, audio e video devono funzionare come prima.
 7. Confrontare Greedy e Dynamic usando lo stesso audio, modello, lista e bias. Impostare `"tokenization":"dynamic"` in `config/hotwords.json`, poi interrompere e riavviare il riconoscimento; ripetere con `greedy`. Verificare che un successivo salvataggio dall'editor conservi il metodo e che il cambio non alteri `hotwords-list.txt`. Annotare i risultati sull'audio separatamente dall'esito dei test di tokenizzazione e del report del runtime.
 8. Verificare nei test algoritmici una voce in cui Greedy si blocca ma Dynamic completa la frase: il fallback deve ricominciare dall'intera espressione e non conservare il prefisso greedy. Per una voce che attiva il fallback nel modello usato, controllare la segnalazione in **Stato modello** e le alternative caricate.
+9. Impostare un bias positivo, uno negativo e uno zero nelle singole righe, lasciandone una con campo vuoto. Salvare e riaprire: ogni campo deve restare associato alla propria voce. Dopo il riavvio del riconoscimento, **Stato modello** deve mostrare i bias scelti e la voce a zero come disattivata. Il campo vuoto deve seguire il globale; cancellare un bias specifico deve ripristinare tale eredità. Rinominare una voce deve mantenere il bias; **Elimina**, **Cancella tutte** e **Annulla** devono gestire anche i valori specifici. Verificare **INVIO** anche nel campo numerico, senza salvataggio o chiusura.
+10. Per la prova su `Unione Ciechi`, confrontare lo stesso audio con il solo bias positivo sulla frase corretta e poi con una lieve penalità su `Cechi`/`cechi`, secondo la grafia errata prodotta. Annotare modello, metodo, bias e tokenizzazione delle voci. I prefissi condivisi possono far interagire i pesi: non dedurre l'efficacia o una penalità totale indipendente dal solo caricamento riuscito.
 
 ## Lettura dei sottotitoli per l'Interprete
 

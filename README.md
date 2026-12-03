@@ -38,7 +38,9 @@ L'icona all'estrema destra della barra del riconoscimento apre una finestra di l
 
 ### Hotwords
 
-Il pulsante **Comandi vocali / hotwords** apre l'editor a due schede. **Hotwords** permette di indicare nomi, sigle o brevi espressioni da favorire durante il riconoscimento Kroko. Ogni riga contiene un'espressione; **+ Aggiungi**, **Elimina** e **Cancella tutte** modificano la lista in corso di editing. Solo **Salva e chiudi** conserva le modifiche; **Annulla** le scarta. Il **Bias** vale per tutta la lista: da 0,1 a 5, passo 0,1, valore iniziale 1,5. Una lista vuota disattiva le hotword. Valori alti possono alterare parole simili o produrre allucinazioni.
+Il pulsante **Comandi vocali / hotwords** apre l'editor a due schede. **Hotwords** permette di indicare nomi, sigle o brevi espressioni da favorire o scoraggiare durante il riconoscimento Kroko. Ogni riga contiene un'espressione e un bias facoltativo; **+ Aggiungi**, **Elimina** e **Cancella tutte** modificano la lista in corso di editing. **INVIO** passa alla riga successiva senza chiudere. Solo **Salva e chiudi** conserva le modifiche; **Annulla** le scarta. L'editor ricorda l'ultima scheda utilizzata anche al riavvio.
+
+Il **Bias globale** va da 0,1 a 5, con passo 0,1 e valore iniziale 1,5. Un campo bias vuoto eredita il globale; un valore specifico tra **−5 e 5** lo sostituisce per quella voce. Positivo favorisce, negativo penalizza, **0** disattiva la voce senza cancellarla. Per esempio, si può favorire `Unione Ciechi` e provare una lieve penalità su `Cechi` o `cechi`, secondo la grafia trascritta. Maiuscole e minuscole sono distinte. Una lista vuota o con tutte le voci a zero disattiva le hotword. Valori elevati possono alterare parole simili o produrre allucinazioni; una penalità non garantisce l'esclusione di una parola.
 
 Le hotword salvate si applicano al prossimo **Avvia riconoscimento**. Durante una conferenza il salvataggio non riavvia Kroko: per applicare le modifiche premere **Interrompi riconoscimento**, poi **Avvia riconoscimento**. **Sospendi invio** mantiene il motore attivo e non ricarica la lista. **Stato modello** distingue le impostazioni in attesa dal report del riconoscimento attivo o dell'ultimo avvio, comprese sequenze caricate e parole non rappresentabili. Le hotword aiutano il decoder ma non garantiscono la trascrizione desiderata.
 
@@ -63,8 +65,8 @@ Le configurazioni iniziali vengono create in `config/` accanto all'eseguibile; i
 | `config/signaling.json` | Server PeerJS e server ICE/STUN/TURN |
 | `config/preferences.json` | Ruolo, dispositivi audio e preferenze di proiezione |
 | `config/voice-commands.json` | Espressioni pronunciate e sostituzioni |
-| `config/hotwords-list.txt` | Nomi ed espressioni da favorire in Kroko, uno per riga |
-| `config/hotwords.json` | Bias globale e metodo di tokenizzazione delle hotword |
+| `config/hotwords-list.txt` | Nomi ed espressioni per Kroko, uno per riga |
+| `config/hotwords.json` | Bias globale, bias facoltativi per voce e metodo di tokenizzazione |
 | `config/kroko.json` | Modello e soglie di fine segmento |
 | `config/kroko-pro.key` | Chiave Pro, se inserita dall'utente |
 

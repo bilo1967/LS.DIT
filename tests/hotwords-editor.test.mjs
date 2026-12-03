@@ -45,13 +45,14 @@ class Element {
 
 // Native calls never expose a recognizer restart API to this controller.
 async function setup({words = "Università di Bologna\nDIT", boost = 1.5, tokenization = "greedy", active = false, status,
-  loadWords, saveWords, getStatus, editorTab, saveEditorTab} = {}) {
+  loadWords, saveWords, getStatus, editorTab, saveEditorTab, biases} = {}) {
   const elements = {};
   globalThis.document = {
     getElementById: id => elements[id] ||= new Element(),
     createElement: tag => new Element(tag)
   };
   const persisted = {commands: [{t: "a capo", r: "\n"}, {t: "barra", r: "\\"}], words: {text: words, boost, tokenization}, editorTab};
+  if (biases !== undefined) persisted.words.biases = structuredClone(biases);
   const calls = [];
   const logs = [];
   let pending = false;
@@ -197,6 +198,110 @@ test("rows preserve accents and case, serialize one phrase per line, and keep vo
   await ui.submit();
   assert.deepEqual(ui.persisted.words, {text: "Gabriele Carioli\nUniversità di Bologna", boost: 2.7, tokenization: "greedy"});
   assert.deepEqual(ui.persisted.commands, [{t: "a capo", r: "\n\n"}, {t: "barra", r: "\\n"}]);
+});
+
+test("row biases round-trip positive, negative, zero and inherited values with phrase edits", async () => {
+  const ui = await setup({words: "Unione Ciechi\nCechi\nDIT\nForli\u0300", tokenization: "dynamic", active: true,
+    biases: {DIT: 0, Cechi: -0.5, "Unione Ciechi": 2}});
+  await ui.open();
+  const rows = ui.elements.hotWordsRows.children;
+  assert.deepEqual(rows.map(row => row.children[1].value), ["2", "-0.5", "0", ""]);
+  assert.doesNotMatch(ui.elements.hotWordsNotice.textContent, /non salvate/);
+  rows[0].firstElementChild.value = "Unione\u0085 Ciechi";
+  rows[1].firstElementChild.value = "Cechi errati";
+  rows[3].children[1].value = "0.25";
+  ui.elements.addHotWord.onclick();
+  const lowerCase = rows[4];
+  lowerCase.firstElementChild.value = "cechi";
+  lowerCase.children[1].value = "-0.25";
+  lowerCase.children[1].oninput();
+  assert.equal(await pressEnter(ui, lowerCase.children[1]), true);
+  assert.equal(rows.length, 6);
+  assert.equal(rows[5].firstElementChild.focused, true);
+  assert.equal(ui.elements.voiceCommandsDialog.open, true);
+  assert.equal(ui.calls.some(([name]) => name.endsWith(".Save")), false);
+  await ui.submit();
+  assert.deepEqual(ui.persisted.words, {text: "Unione\u0085 Ciechi\nCechi errati\nDIT\nForli\u0300\ncechi", boost: 1.5,
+    tokenization: "dynamic", biases: {"Unione Ciechi": 2, "Cechi errati": -0.5, DIT: 0, "Forlì": 0.25, cechi: -0.25}});
+  assert.match(ui.logs.at(-1)[0], /interrompi e riavvia/);
+  await ui.open();
+  assert.deepEqual(ui.elements.hotWordsRows.children.map(row => row.children[1].value), ["2", "-0.5", "0", "0.25", "-0.25"]);
+  assert.doesNotMatch(ui.elements.hotWordsNotice.textContent, /non salvate/);
+  ui.elements.cancelVoiceCommands.onclick();
+});
+
+test("erasing row biases, removing rows and Clear all stay drafts until saved", async () => {
+  const original = {"Unione Ciechi": 2, Cechi: -0.5, DIT: 0};
+  const ui = await setup({words: "Unione Ciechi\nCechi\nDIT", biases: original});
+  await ui.open();
+  ui.elements.hotWordsRows.children[0].children[1].value = "";
+  ui.elements.hotWordsRows.children[1].children[2].onclick();
+  ui.elements.cancelVoiceCommands.onclick();
+  assert.deepEqual(ui.persisted.words.biases, original);
+  await ui.open();
+  assert.deepEqual(ui.elements.hotWordsRows.children.map(row => row.children[1].value), ["2", "-0.5", "0"]);
+  ui.elements.clearHotWords.onclick();
+  ui.elements.cancelVoiceCommands.onclick();
+  assert.deepEqual(ui.persisted.words.biases, original);
+  await ui.open();
+  ui.elements.hotWordsRows.children[0].children[1].value = "";
+  ui.elements.hotWordsRows.children[1].children[2].onclick();
+  await ui.submit();
+  assert.equal(ui.persisted.words.text, "Unione Ciechi\nDIT");
+  assert.deepEqual(ui.persisted.words.biases, {DIT: 0});
+  await ui.open();
+  ui.elements.clearHotWords.onclick();
+  await ui.submit();
+  assert.deepEqual(ui.persisted.words, {text: "", boost: 1.5, tokenization: "greedy"});
+});
+
+test("invalid or conflicting row biases cannot save either dictionary", async () => {
+  const ui = await setup({words: "Forlì"});
+  await ui.open();
+  const row = ui.elements.hotWordsRows.firstElementChild;
+  for (const invalid of ["-5.1", "5.1", "NaN", "Infinity"]) {
+    row.children[1].value = invalid;
+    assert.doesNotThrow(() => row.children[1].oninput());
+    await ui.submit();
+    assert.match(ui.elements.voiceCommandsError.textContent, /compreso tra -5 e 5/);
+  }
+  row.children[1].value = "";
+  row.children[1].validity = {badInput: true};
+  await ui.submit();
+  assert.match(ui.elements.voiceCommandsError.textContent, /compreso tra -5 e 5/);
+  row.children[1].validity.badInput = false;
+  row.firstElementChild.value = "";
+  row.children[1].value = "-0.5";
+  await ui.submit();
+  assert.match(ui.elements.voiceCommandsError.textContent, /Inserisci una hotword/);
+  row.firstElementChild.value = "Forlì";
+  row.children[1].value = "";
+  ui.elements.addHotWord.onclick();
+  const duplicate = ui.elements.hotWordsRows.children[1];
+  duplicate.firstElementChild.value = "Forli\u0300";
+  duplicate.children[1].value = "1.5";
+  await ui.submit();
+  assert.match(ui.elements.voiceCommandsError.textContent, /bias diversi/);
+  assert.equal(ui.calls.some(([name]) => name.endsWith(".Save")), false);
+  assert.equal(ui.elements.voiceCommandsDialog.open, true);
+  row.children[1].value = "1.5";
+  await ui.submit();
+  assert.deepEqual(ui.persisted.words.biases, {"Forlì": 1.5});
+});
+
+test("status distinguishes negative scores and disabled voices without implying a load error", async () => {
+  const ui = await setup({status: {mode: "loaded", loaded: 2, entries: [
+    {phrase: "Unione Ciechi", score: 1.5, sequences: ["▁Unione ▁Ciechi"]},
+    {phrase: "Cechi", score: -0.5, sequences: ["▁Cechi"]},
+    {phrase: "DIT", score: 0, disabled: true}
+  ]}});
+  await ui.open();
+  const entries = ui.elements.hotWordsStatus.children.find(child => child.tagName === "ul").children;
+  assert.match(entries[0].textContent, /Bias: 1,5/);
+  assert.match(entries[1].textContent, /Bias: -0,5/);
+  assert.match(entries[2].textContent, /Voce disattivata \(bias 0\)/);
+  assert.doesNotMatch(ui.elements.hotWordsStatus.textContent, /non sono state caricate/);
+  ui.elements.cancelVoiceCommands.onclick();
 });
 
 test("a failed hotword save keeps the draft open and permits retry without losing commands", async () => {
