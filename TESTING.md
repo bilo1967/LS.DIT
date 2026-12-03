@@ -69,10 +69,18 @@ Ripetere su reti differenti e, dove necessario, con TURN. Il PIN è un identific
 
 Per i problemi di trascrizione confrontare i segmenti grezzi in `debug/kroko-final-segments.txt` con gli eventi `asr-final` e `outgoing` del JSONL. Gli snapshot `outgoing` sono cumulativi per protocollo: la loro dimensione non indica una duplicazione nel registro visibile.
 
+## Comandi operativi
+
+1. Con un dizionario iniziale verificare le tre associazioni `%CLS%`, `%PAUSE%`, `%RESUME%`. Ripetere con il vecchio dizionario originale e con uno personalizzato: solo il primo deve ricevere automaticamente le nuove voci.
+2. Pronunciare «prima sospendi invio testo riservato riprendi invio dopo», anche nello stesso segmento: la Sala deve vedere solo «Prima dopo», senza comandi né testo sospeso. Il microfono e Kroko devono rimanere attivi. Ripetere con comandi divisi fra segmenti definitivi e verificare che un risultato provvisorio non esegua azioni.
+3. Pronunciare «testo da cancellare pulisci sottotitoli nuovo testo»: deve restare soltanto il testo successivo al comando. Ripetere durante la pausa: Sala vuota, viewer privato con avviso di cancellazione e sospensione, invio ancora sospeso.
+4. Riprendere dopo la pulizia: entrambi i viewer ripartono da vuoto e l'avviso scompare. Senza pulizia, riprendere dal testo già pubblicato. Ripetere pausa e ripresa già attive e alternare comandi vocali e pulsanti: nessun comando deve entrare nel testo o essere eseguito una seconda volta per una correzione.
+5. Personalizzare le espressioni di ripresa e riaprire il viewer durante la pausa: il suggerimento deve indicare le espressioni configurate; in loro assenza deve indicare il pulsante.
+
 ## Hotwords
 
 1. Nell'Interprete premere **Comandi vocali / hotwords** e passare tra le due schede. Aggiungere nomi ed espressioni nelle righe, anche con **INVIO**: deve mantenere aperto l'editor e portare alla riga successiva; su una riga vuota non deve aggiungerne altre. Cambiare bias tra 0,1 e 5, provare **Elimina** e **Cancella tutte**, poi **Annulla**: alla riapertura devono ricomparire i valori salvati e l'ultima scheda visitata. La scheda deve essere ricordata anche al riavvio dell'applicazione. Il pulsante **Salva e chiudi** deve salvare entrambe le schede, preservando gli escape dei comandi vocali. Verificare che l'avviso del bias menzioni parole simili e allucinazioni.
-2. Salvare `Giuseppe` e bias 1,5, poi avviare Community 64-L. In **Stato modello** verificare vocabolario, metodo Greedy, sequenze generate e conferma del caricamento; accanto al modello deve comparire `.vocabulary.json`. Ripetere l'avvio con un modello già presente prima dell'aggiornamento: anche in questo caso deve essere preparata la cache del vocabolario. Un `hotwords.json` con `entries` ma senza `tokenization` deve usare Dinamico.
+2. Salvare `Giuseppe` e bias 1,5, poi avviare Community 64-L. In **Stato modello** verificare vocabolario, metodo salvato (Dinamico se non specificato), sequenze generate e conferma del caricamento; accanto al modello deve comparire `.vocabulary.json`. Ripetere l'avvio con un modello già presente prima dell'aggiornamento: anche in questo caso deve essere preparata la cache del vocabolario. Un `hotwords.json` con `entries` ma senza `tokenization` deve usare Dinamico.
 3. Durante il riconoscimento modificare lista o bias e salvare. Il microfono deve continuare a funzionare e il report attivo deve restare distinto dalle modifiche in attesa. **Sospendi invio/Riprendi invio** non deve applicarle. Interrompere e riavviare il riconoscimento: il nuovo stato deve corrispondere ai valori salvati, conservando sottotitoli, chat e collegamento.
 4. Cambiare modello e ripetere l'avvio; verificare che le sequenze provengano dal nuovo vocabolario. Ripetere con Pro 32-L e una chiave valida, verificando l'esportazione monouso dei token e il successivo riutilizzo della cache.
 5. Provare un'espressione non rappresentabile e controllare il relativo messaggio nello stato. **Cancella tutte**, seguito da salvataggio e riavvio del riconoscimento, deve disattivare le hotword. Dopo lo stop il report conservato deve essere indicato come ultimo avvio, non come decoder ancora attivo.
@@ -86,7 +94,7 @@ Per i problemi di trascrizione confrontare i segmenti grezzi in `debug/kroko-fin
 
 1. In modalità integrata premere l'icona all'estrema destra della barra del riconoscimento. Verificare su Windows apertura non modale, cornice, spostamento, ridimensionamento e permanenza in primo piano. La finestra deve usare il tema chiaro principale, con i soli controlli **A− / A+** per il carattere, senza trasparenza o ritaglio. I controlli devono restare sovrapposti in alto a destra, anche durante lo scorrimento, senza una barra che sottragga altezza al testo.
 2. Aprirla dopo alcune frasi: deve mostrare subito il testo definitivo già prodotto, conservando ritorni a capo e correzioni retroattive. I provvisori restano nel registro; nuove frasi e comandi vocali devono aggiornare lo stesso testo destinato alla Sala.
-3. Durante **Sospendi invio** pronunciare una frase: deve rimanere esclusa anche dalla lettura locale. Premere **Pulisci sottotitoli** mentre l'invio è sospeso: entrambe le visualizzazioni devono svuotarsi. Riprendere l'invio e controllare il testo successivo.
+3. Durante **Sospendi invio** pronunciare una frase: deve rimanere esclusa anche dalla lettura locale. Premere **Pulisci sottotitoli** mentre l'invio è sospeso: entrambe le visualizzazioni devono svuotare il testo; la finestra privata deve mostrare l'avviso specifico di cancellazione durante la pausa. Riprendere l'invio e controllare che l'avviso scompaia e il testo successivo parta da vuoto.
 4. Cambiare dimensione del carattere e geometria, chiudere con la **X** e riaprire dall'icona: testo e regolazioni devono essere conservati, e l'icona deve riflettere la visibilità effettiva.
 5. Interrompere il riconoscimento e disconnettere: l'ultimo testo deve restare leggibile. Una nuova sessione integrata deve ripartire dal testo vuoto. Cambiare ruolo deve nascondere la finestra; chiudere l'applicazione deve chiuderla.
 
@@ -98,6 +106,7 @@ Per i problemi di trascrizione confrontare i segmenti grezzi in `debug/kroko-fin
 | Mostra/Nascondi e X della proiezione | Stessa finestra riutilizzata, testo/video e selezione conservati |
 | Chiudere l'applicazione principale | Chiusura anche della proiezione e arresto delle acquisizioni |
 | Testo, comandi di a capo e cambio dimensione carattere | Formattazione conservata e ultime righe visibili |
+| Puntatore fermo per tre secondi e successivo movimento | Controlli nascosti e poi visibili senza spostare il testo; ritaglio e interazione restano utilizzabili |
 | Tema chiaro/scuro e trasparenza 0/50/100% | Sfondo testuale aggiornato; proiezione video invariata |
 | Nascondere la barra titolo e trascinare la maniglia | Finestra spostabile e ridimensionabile |
 | Sottotitoli in primo piano | Livello della finestra coerente con la selezione |

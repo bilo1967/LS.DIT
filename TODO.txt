@@ -4,6 +4,21 @@ LS.DIT - TODO
 Attività aperte
 ---------------
 
+- Registrazione opzionale lato Sala: salvare il floor (audio originale
+  inviato all'Interprete) e i sottotitoli definitivi ricevuti, riferiti
+  alla stessa base temporale di sessione. Evitare carico aggiuntivo
+  sulla postazione Interprete. Conservare revisioni, correzioni, pulizie,
+  pause/riprese e disconnessioni senza duplicare il testo cumulativo o
+  perdere il materiale precedente a una pulizia. In modalità integrata
+  distinguere l'istante di ricezione da eventuali tempi di produzione;
+  definire formato audio, timeline testuale, esportazione, start/stop,
+  gestione delle interruzioni e informativa sulla registrazione.
+  Valutare il décalage confrontando l'audio originale trascritto con
+  timestamp e i sottotitoli sulla timeline comune. Il ritardo osservato
+  comprende anche inferenza ASR, finalizzazione, rete e ricezione: non
+  equivale automaticamente al solo décalage dell'Interprete. In modalità
+  esterna arriva video, non testo: valutare separatamente il salvataggio.
+
 - Verificare sul campo Community 64/128 e Pro 32 con il runtime unificato,
   usando i microfoni e le reti di destinazione; includere avvio/stop,
   cambio modello, perdita del dispositivo e sessioni prolungate.
@@ -36,19 +51,30 @@ Attività aperte
 Cambiamenti significativi
 -------------------------
 
+- Comandi vocali operativi %CLS%, %PAUSE%, %RESUME%: pulizia, sospensione
+  e ripresa senza interrompere Kroko. Azioni consumate prima delle
+  sostituzioni; avvisi distinti nel viewer privato anche dopo pulizia
+  durante la pausa. Dizionario iniziale aggiornato; quelli personalizzati
+  restano invariati e possono essere aggiornati dall'editor.
+- Controlli della proiezione Sala a scomparsa dopo tre secondi di
+  inattività del mouse; riappaiono al movimento, senza spostare il testo.
+- Configurazione hotword unica in hotwords.json: entries con testo e
+  bias facoltativo, boost e tokenization. Nessuna importazione del
+  vecchio formato a due file; il file tokenizzato temporaneo resta.
+
 - Bias facoltativo per singola espressione, da -5 a 5: vuoto eredita
-  il globale, negativo penalizza, zero disattiva la voce. Pesi salvati
-  in hotwords.json, lista testuale invariata; applicazione al riavvio
+  il globale, negativo penalizza, zero disattiva la voce. Voci e bias salvati
+  insieme in hotwords.json; applicazione al riavvio
   del riconoscimento. Report e smoke runtime coprono anche i valori firmati.
 - Editor hotword: INVIO passa alla prossima voce senza salvare o chiudere;
   ultima scheda utilizzata conservata nelle preferenze portatili.
 - Cancellazione dello stream audio: normalizzato il risultato anche
   quando il contesto interno riceve la cancellazione dopo il trasporto.
   Gli errori effettivi restano segnalati; aggiunta copertura di regressione.
-- Tokenizzazione hotword Greedy predefinita: token valido più lungo
-  da sinistra a destra, con fallback sull'intera frase alla precedente
-  ricerca dinamica. Stato modello segnala il metodo e i fallback;
-  tokenization=dynamic in hotwords.json ripristina il metodo precedente.
+- Tokenizzazione hotword Dinamico predefinita: fino a tre alternative.
+  Il metodo opzionale Greedy (tokenization=greedy) sceglie il token valido
+  più lungo da sinistra a destra, con fallback dinamico sull'intera frase.
+  Stato modello segnala il metodo e i fallback.
   Il cambio si applica al successivo avvio, senza modificare lista o bias.
 - Finestra di lettura dell'Interprete: testo definitivo cumulativo,
   correzioni e a capo, dimensione del carattere regolabile, cornice

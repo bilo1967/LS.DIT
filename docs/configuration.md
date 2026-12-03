@@ -96,6 +96,18 @@ Il file è un array di oggetti con `t` (espressione pronunciata) e `r` (sostituz
 
 L'applicazione fornisce un dizionario iniziale, modificabile nella scheda **Comandi vocali** aperta dal pulsante **Comandi vocali / hotwords**. Gli spazi nelle sostituzioni sono significativi; `\n` rappresenta un ritorno a capo nel JSON e nell'editor. `#M` rende maiuscola la lettera successiva. Sono ammesse fino a 300 voci, con espressioni non vuote di massimo 160 byte e sostituzioni di massimo 300 byte.
 
+Le sostituzioni che corrispondono esattamente a una delle seguenti chiavi sono comandi operativi, non testo da inserire:
+
+| Espressione iniziale | Sostituzione | Azione |
+| --- | --- | --- |
+| pulisci sottotitoli | `%CLS%` | Cancella i sottotitoli e il testo precedente al comando, anche durante la pausa |
+| sospendi invio | `%PAUSE%` | Sospende la pubblicazione dopo il testo precedente, senza fermare il riconoscimento |
+| riprendi invio | `%RESUME%` | Riprende la pubblicazione dal testo successivo, senza recuperare quello sospeso |
+
+Le espressioni sono modificabili e si possono associare più espressioni alla stessa azione. I comandi vengono elaborati sui risultati definitivi prima delle sostituzioni testuali, anche durante la pausa; ripetere una richiesta di pausa o ripresa già soddisfatta non cambia lo stato. Il viewer privato mostra un avviso durante la pausa e suggerisce le espressioni associate a `%RESUME%` oppure il pulsante di ripresa. La cancellazione durante la pausa aggiorna l'avviso senza riattivare la trasmissione.
+
+Il dizionario iniziale include queste tre voci. All'apertura viene aggiornato anche il precedente dizionario originale non modificato; per un dizionario personalizzato, aggiungere le associazioni dall'editor e salvare. I dizionari intenzionalmente vuoti sono conservati.
+
 ## Hotwords: hotwords.json
 
 `config/hotwords.json` contiene la lista, il bias globale e il metodo di tokenizzazione. La lista è condivisa dai modelli; le sequenze di token vengono ricavate dal vocabolario del modello effettivamente avviato. In assenza del file, l'applicazione usa una lista vuota, bias 1,5 e metodo `dynamic`.

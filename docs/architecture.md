@@ -40,9 +40,9 @@ I servizi Wails separano le responsabilità:
 - `KrokoDiagnosticsService`: copia dei pacchetti testuali in uscita, attiva solo se esiste `debug/`.
 - `FrontendDiagnosticsService`: errori JavaScript in `debug/js-errors.log`, creando la cartella quando necessario.
 
-Le configurazioni risiedono soltanto in `config/` accanto all'eseguibile. All'avvio vengono inizializzati i file di base mancanti; i due file delle hotword vengono creati al primo salvataggio. Le scritture passano per un file temporaneo. Le modifiche alle preferenze condividono la sincronizzazione necessaria a conservare i valori aggiornati dalla finestra di proiezione. Il [riferimento della configurazione](configuration.md) descrive file e campi.
+Le configurazioni risiedono soltanto in `config/` accanto all'eseguibile. All'avvio vengono inizializzati i file di base mancanti; il file unico `hotwords.json` viene creato al primo salvataggio. Le scritture passano per un file temporaneo. Le modifiche alle preferenze condividono la sincronizzazione necessaria a conservare i valori aggiornati dalla finestra di proiezione. Il [riferimento della configurazione](configuration.md) descrive file e campi.
 
-La finestra principale e quella di proiezione comunicano tramite eventi Wails con prefisso `sadit:projection:`. La proiezione viene nascosta e riutilizzata durante la sessione. La chiusura dell'applicazione notifica la controparte, salva la geometria e termina il runtime.
+La finestra principale e quella di proiezione comunicano tramite eventi Wails con prefisso `sadit:projection:`. La proiezione viene nascosta e riutilizzata durante la sessione. `projection.js` gestisce la visibilità dei controlli tramite timer di inattività del puntatore (3 secondi), senza modificare il layout. La chiusura dell'applicazione notifica la controparte, salva la geometria e termina il runtime.
 
 La finestra di lettura dell'Interprete riceve snapshot con revisione crescente tramite `InterpreterPreviewService` e gli eventi `lsdit:interpreter-preview:`. Il renderer recupera lo snapshot iniziale e conserva ritorni a capo e correzioni. È una finestra non modale, con cornice, ridimensionabile, opaca e sempre in primo piano. La X la nasconde e notifica lo stato al pulsante; la stessa finestra viene riutilizzata, conservando le regolazioni solo durante l'esecuzione dell'applicazione.
 
@@ -70,7 +70,9 @@ Prima dell'avvio, il backend legge lista, bias e metodo di tokenizzazione delle 
 
 Il report del runtime conferma quante sequenze sono state caricate; **Stato modello** indica anche il metodo e gli eventuali fallback. Il salvataggio dall'editor conserva la scelta del metodo senza aggiungere un controllo dedicato. Le modifiche a lista, bias o metodo entrano in uso al successivo avvio del riconoscimento; la sospensione dell'invio non riavvia il processo. L'assemblaggio dei sottotitoli e il protocollo WebRTC rimangono indipendenti dalle hotword.
 
-I risultati provvisori aggiornano una sola riga locale. Ogni segmento definitivo conserva gli spazi del motore: `kroko-assembler.js` ricompone il testo grezzo e applica comandi vocali e formattazione. I comandi possono attraversare il confine fra segmenti; per questo una nuova finalizzazione può correggere anche la parte conclusiva già mostrata.
+I risultati provvisori aggiornano una sola riga locale. Ogni segmento definitivo conserva gli spazi del motore: `kroko-assembler.js` ricompone il testo grezzo e applica comandi vocali e formattazione. I comandi testuali possono attraversare il confine fra segmenti; per questo una nuova finalizzazione può correggere anche la parte conclusiva già mostrata.
+
+Il parser operativo in `kroko-assembler.js` separa le associazioni esatte `%CLS%`, `%PAUSE%` e `%RESUME%` dalle sostituzioni testuali, conserva un possibile prefisso di comando fra risultati definitivi e consuma le azioni in ordine senza reinserirle nel testo cumulativo. `kroko-speech.js` mantiene attivo il parser durante la sospensione, sigilla il testo già pubblicato al confine della pausa e scarta dall'assemblatore i frammenti sospesi. La pulizia azzera il testo cumulativo senza interrompere il riconoscimento; la ripresa non recupera il testo sospeso. I pulsanti e i comandi vocali condividono la gestione dello stato in `kroko-speech.js` e `app.js`.
 
 Il canale dati trasmette uno **snapshot cumulativo** con revisione crescente, anziché far concatenare segmenti alla Sala:
 
@@ -80,7 +82,7 @@ Il canale dati trasmette uno **snapshot cumulativo** con revisione crescente, an
 
 La Sala accetta soltanto revisioni più recenti e aggiorna la proiezione con `textContent`. I parziali non vengono proiettati. `subtitle-clear` svuota il testo senza azzerare la numerazione delle revisioni; `subtitle-state` comunica riconoscimento attivo e sospensione dell'invio. I segmenti pronunciati durante la sospensione non vengono aggiunti allo snapshot condiviso.
 
-La lettura locale dell'Interprete segue gli stessi snapshot definitivi, compreso lo svuotamento richiesto durante la sospensione dell'invio. Stop e disconnessione conservano l'ultimo testo; l'avvio di una nuova sessione integrata lo azzera. Il cambio di ruolo nasconde la finestra e la chiusura dell'applicazione la termina.
+La lettura locale dell'Interprete segue gli stessi sottotitoli definitivi, compreso lo svuotamento richiesto durante la sospensione dell'invio. Usa snapshot privati con revisioni indipendenti e campi `notice` e `resumeHint`, distribuiti da `InterpreterPreviewService`; questi campi non vengono inviati alla Sala. L'avviso di pausa o pulizia durante la pausa viene renderizzato come testo separato e rimosso alla ripresa. Stop e disconnessione conservano l'ultimo testo; l'avvio di una nuova sessione integrata lo azzera. Il cambio di ruolo nasconde la finestra e la chiusura dell'applicazione la termina.
 
 Il registro operativo riporta aggiunte e correzioni locali. Il JSONL diagnostico conserva invece gli snapshot cumulativi esatti per confrontare ciò che è stato riconosciuto con ciò che è stato inviato.
 

@@ -63,6 +63,15 @@ una frase o un comando vocale viene completato da segmenti successivi.
 - Interrompi riconoscimento: arresta motore e microfono mantenendo
   disponibili chat e collegamento.
 
+Pulizia, pausa e ripresa si possono anche pronunciare:
+  pulisci sottotitoli  -> %CLS%
+  sospendi invio       -> %PAUSE%
+  riprendi invio       -> %RESUME%
+Le espressioni si modificano nell'editor Comandi vocali. Funzionano
+anche durante la pausa e non compaiono nei sottotitoli. Il dizionario
+iniziale non modificato viene aggiornato automaticamente; nei dizionari
+personalizzati aggiungere le associazioni desiderate dall'editor.
+
 Il cambio di microfono dell'Interprete riavvia Kroko senza cancellare
 il testo. Il cambio di modello vale dal successivo avvio del
 riconoscimento. Cuffie e ingresso della Sala si possono cambiare
@@ -78,7 +87,10 @@ con ritorni a capo e correzioni. A− e A+ regolano il carattere;
 lo stile chiaro è quello dell'interfaccia principale.
 
 Le frasi pronunciate durante Sospendi invio restano escluse anche qui.
-Pulisci sottotitoli svuota la finestra anche con l'invio sospeso.
+Durante la pausa compare un avviso privato, con il comando di ripresa
+configurato o il riferimento al pulsante Riprendi invio. Pulisci
+sottotitoli svuota entrambe le visualizzazioni anche con l'invio sospeso
+e aggiorna l'avviso senza riprendere. Alla ripresa l'avviso scompare.
 La X la nasconde e aggiorna l'icona; riaprirla conserva testo e
 regolazioni finché l'applicazione rimane aperta. Stop e disconnessione
 conservano l'ultimo testo. Una nuova sessione integrata riparte da vuoto;
@@ -88,14 +100,16 @@ HOTWORDS
 --------
 
 Il pulsante Comandi vocali / hotwords apre un editor a due schede. Hotwords
-permette di favorire nomi, sigle o brevi espressioni durante il
+permette di favorire o penalizzare nomi, sigle o brevi espressioni durante il
 riconoscimento Kroko, con una voce per riga.
 
 + Aggiungi inserisce una riga; Elimina rimuove la relativa voce;
 Cancella tutte svuota la lista in corso di editing. Solo Salva e chiudi
 conserva le modifiche di entrambe le schede. Annulla le scarta.
-Il Bias vale per l'intera lista: da 0,1 a 5, passo 0,1, inizialmente
-1,5. Una lista vuota disattiva le hotword. L'avviso dello slider ricorda:
+Il bias globale vale da 0,1 a 5, passo 0,1, inizialmente 1,5.
+Ogni voce può avere un bias specifico da -5 a 5: vuoto eredita il
+globale, positivo favorisce, negativo penalizza, zero disattiva.
+Una lista vuota o con tutte le voci a zero disattiva le hotword. L'avviso dello slider ricorda:
 Un valore alto dà più priorità alle voci, ma rischia di modificare il riconoscimento di parole simili o determinare allucinazioni
 
 Se il riconoscimento è attivo, salvare non lo riavvia. Per applicare
@@ -105,6 +119,7 @@ Stato modello distingue le modifiche in attesa dal report del processo
 attivo o dell'ultimo avvio; mostra sequenze caricate e parole non
 rappresentabili. Il bias aiuta il decoder ma non garantisce il risultato.
 
+Il metodo predefinito Dinamico cerca fino a tre scomposizioni complete.
 Il metodo opzionale Greedy sceglie da sinistra a destra il token valido
 più lungo e produce una sola sequenza completa. Se si blocca, riprova
 l'intera frase con la precedente ricerca dinamica, fino a tre alternative.
@@ -124,7 +139,8 @@ ridimensionabile. Mostra/Nascondi e la sua X la nascondono o mostrano
 senza interrompere la sessione. Minimizzare la principale lascia
 attiva la proiezione; chiudere l'applicazione chiude entrambe.
 
-Passare il mouse sulla proiezione per mostrare i comandi:
+Muovere il mouse sulla proiezione per mostrare i comandi. Dopo tre
+secondi di inattività scompaiono senza spostare il testo:
 - Testo: colori, dimensione carattere e trasparenza dello sfondo
   (0% opaco, 100% invisibile).
 - Video: Crop seleziona un rettangolo; OK/Invio conferma, Cancel/Esc
@@ -162,10 +178,12 @@ config\preferences.json
 config\voice-commands.json
   Array di oggetti con t (espressione pronunciata) e r (sostituzione).
   Esempio: {"t":"punto fermo","r":". "}
+  Azioni: {"t":"pulisci sottotitoli","r":"%CLS%"}, e analogamente
+  %PAUSE% e %RESUME% per sospensione e ripresa.
 
 config\hotwords.json
   Lista, bias e metodo in un unico file JSON. Esempio:
-  {"boost":1.5,"tokenization":"greedy","entries":[{"text":"DIT"},{"text":"Cechi","bias":-0.5}]}
+  {"boost":1.5,"tokenization":"dynamic","entries":[{"text":"DIT"},{"text":"Cechi","bias":-0.5}]}
   Il bias di una voce, se assente, eredita quello globale. Zero disattiva
   la voce. Il campo tokenization assente equivale a dynamic; greedy
   seleziona il metodo Longest match. L'editor conserva il metodo scelto.

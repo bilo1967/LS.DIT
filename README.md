@@ -30,11 +30,13 @@ I risultati provvisori compaiono solo nel registro dell'Interprete; la Sala rice
 - **Sospendi invio** lascia attivo il riconoscimento ma esclude dall'invio i segmenti pronunciati durante la sospensione. **Riprendi invio** prosegue con i segmenti successivi.
 - **Interrompi riconoscimento** libera il microfono e arresta il motore locale; chat e collegamento con la Sala rimangono disponibili.
 
+Le azioni di pulizia, pausa e ripresa possono essere eseguite anche pronunciando **pulisci sottotitoli**, **sospendi invio** e **riprendi invio**. Nell'editor dei comandi vocali corrispondono rispettivamente a `%CLS%`, `%PAUSE%` e `%RESUME%`; le espressioni sono personalizzabili. I comandi non entrano nei sottotitoli, vengono elaborati sui risultati definitivi e restano disponibili durante la pausa. Il dizionario originale non modificato viene aggiornato automaticamente; nei dizionari personalizzati aggiungere le associazioni desiderate dall'editor.
+
 ### Lettura dei sottotitoli per l'Interprete
 
 L'icona all'estrema destra della barra del riconoscimento apre una finestra di lettura indipendente, con cornice, spostabile, ridimensionabile e sempre in primo piano. Mostra il testo definitivo destinato alla Sala, conservando ritorni a capo e correzioni dei segmenti precedenti. I pulsanti **A− / A+**, sempre visibili nell'angolo superiore destro dell'area del testo, regolano la dimensione del carattere senza occupare una barra separata; lo stile chiaro è quello dell'interfaccia principale.
 
-**Pulisci sottotitoli** svuota anche questa finestra durante la sospensione dell'invio; le frasi pronunciate mentre l'invio è sospeso restano escluse. La **X** nasconde la finestra e aggiorna l'icona: riaprendola si ritrovano testo e regolazioni. Stop e disconnessione conservano l'ultimo testo; una nuova sessione integrata riparte dal testo vuoto. Cambiare ruolo nasconde la finestra; chiudere l'applicazione chiude anche la finestra di lettura.
+Durante la pausa il testo rimane fermo e compare un avviso privato, in corpo e colore differenti, con le espressioni di ripresa configurate o il riferimento al pulsante **Riprendi invio**. **Pulisci sottotitoli** svuota entrambe le visualizzazioni anche durante la pausa e aggiorna l'avviso senza riattivare l'invio. Alla ripresa l'avviso scompare; le frasi pronunciate mentre l'invio è sospeso restano escluse. La **X** nasconde la finestra e aggiorna l'icona: riaprendola si ritrovano testo e regolazioni. Stop e disconnessione conservano l'ultimo testo; una nuova sessione integrata riparte dal testo vuoto. Cambiare ruolo nasconde la finestra; chiudere l'applicazione chiude anche la finestra di lettura.
 
 ### Hotwords
 
@@ -44,13 +46,13 @@ Il **Bias globale** va da 0,1 a 5, con passo 0,1 e valore iniziale 1,5. Un campo
 
 Le hotword salvate si applicano al prossimo **Avvia riconoscimento**. Durante una conferenza il salvataggio non riavvia Kroko: per applicare le modifiche premere **Interrompi riconoscimento**, poi **Avvia riconoscimento**. **Sospendi invio** mantiene il motore attivo e non ricarica la lista. **Stato modello** distingue le impostazioni in attesa dal report del riconoscimento attivo o dell'ultimo avvio, comprese sequenze caricate e parole non rappresentabili. Le hotword aiutano il decoder ma non garantiscono la trascrizione desiderata.
 
-La tokenizzazione opzionale **Greedy** sceglie da sinistra a destra il token valido più lungo. Se non riesce a completare un'espressione, riprova tutta la frase con la precedente ricerca dinamica, segnalando il fallback in **Stato modello**. Per confrontare i due metodi si può impostare `"tokenization":"greedy"` in `config/hotwords.json` e riavviare il riconoscimento; [configuration.md](docs/configuration.md) descrive l'opzione.
+La tokenizzazione predefinita **Dinamico** cerca fino a tre scomposizioni complete. La tokenizzazione opzionale **Greedy** sceglie da sinistra a destra il token valido più lungo. Se non riesce a completare un'espressione, riprova tutta la frase con la precedente ricerca dinamica, segnalando il fallback in **Stato modello**. Per confrontare i due metodi si può impostare `"tokenization":"greedy"` in `config/hotwords.json` e riavviare il riconoscimento; [configuration.md](docs/configuration.md) descrive l'opzione.
 
 ## Proiezione e registro
 
 La Sala dispone di una finestra di proiezione indipendente, spostabile e ridimensionabile. **Mostra/Nascondi** e la **X** della proiezione ne cambiano la visibilità senza interrompere la sessione. Minimizzare la finestra principale lascia attiva la proiezione; chiudere l'applicazione chiude entrambe.
 
-Per il testo, la barra a comparsa regola colori, dimensione del carattere e trasparenza dello sfondo. **Nascondi barra titolo** rende disponibile una maniglia di trascinamento; **Sottotitoli in primo piano** mantiene la proiezione sopra le altre finestre. Posizione, dimensioni, trasparenza e opzioni native vengono salvate nelle preferenze.
+I controlli della proiezione si nascondono dopo tre secondi di inattività del mouse e ricompaiono al movimento, senza spostare il testo; durante il ritaglio restano disponibili. Per il testo, la barra a comparsa regola colori, dimensione del carattere e trasparenza dello sfondo. **Nascondi barra titolo** rende disponibile una maniglia di trascinamento; **Sottotitoli in primo piano** mantiene la proiezione sopra le altre finestre. Posizione, dimensioni, trasparenza e opzioni native vengono salvate nelle preferenze.
 
 Per il video, **Crop** seleziona l'area da mostrare, **OK** o Invio conferma, **Cancel** o Esc annulla e **Restore** ripristina immagine intera e dimensioni precedenti. Il ritaglio è locale alla Sala. La cattura privilegia la leggibilità del testo, con un obiettivo di 15 fps; la qualità effettiva dipende dalla rete e da WebRTC.
 
@@ -58,13 +60,13 @@ Il **Registro eventi** mostra messaggi operativi, trascrizioni ed errori. **Copi
 
 ## Configurazione e rete
 
-Le configurazioni iniziali vengono create in `config/` accanto all'eseguibile; il file delle hotword viene creato al primo salvataggio. I file presenti vengono conservati. La cartella dell'applicazione deve essere scrivibile.
+Le configurazioni iniziali vengono create in `config/` accanto all'eseguibile; il file delle hotword viene creato al primo salvataggio. I file presenti vengono conservati, salvo l'aggiornamento del dizionario vocale originale non modificato. La cartella dell'applicazione deve essere scrivibile.
 
 | File | Contenuto |
 | --- | --- |
 | `config/signaling.json` | Server PeerJS e server ICE/STUN/TURN |
 | `config/preferences.json` | Ruolo, dispositivi audio e preferenze di proiezione |
-| `config/voice-commands.json` | Espressioni pronunciate e sostituzioni |
+| `config/voice-commands.json` | Espressioni pronunciate, sostituzioni e comandi operativi |
 | `config/hotwords.json` | Lista delle hotword, bias globale e specifici, metodo di tokenizzazione |
 | `config/kroko.json` | Modello e soglie di fine segmento |
 | `config/kroko-pro.key` | Chiave Pro, se inserita dall'utente |
