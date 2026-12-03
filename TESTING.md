@@ -30,7 +30,7 @@ La generazione delle risorse usa `winres/winres.json` e le icone nelle diverse r
 | `internal/desktop/` | Configurazione, comandi vocali, salvataggio e stato delle hotword, diagnostica |
 | `internal/kroko/` | Configurazione del motore, modelli, vocabolario e tokenizzazione delle hotword, downloader e protocollo audio |
 | `internal/portable/` | Percorsi portatili e lettura/scrittura dei file |
-| `tests/` | Assemblaggio sottotitoli, log, ciclo del riconoscitore, editor comandi vocali/hotword e proiezione |
+| `tests/` | Assemblaggio sottotitoli, log, ciclo del riconoscitore, editor comandi vocali/hotword, lettura locale dell'Interprete e proiezione |
 
 I test unitari senza dispositivi non dimostrano il funzionamento di microfoni, WebView2 e reti reali. Dopo l'estrazione del runtime, la CI esegue anche `TestCommunityRuntime` e `TestCommunityHotWordsRuntime` con il modello Community reale. Per ripeterli su Windows con un pacchetto portatile preparato:
 
@@ -71,12 +71,20 @@ Per i problemi di trascrizione confrontare i segmenti grezzi in `debug/kroko-fin
 
 ## Hotwords
 
-1. Nell'Interprete aprire **Comandi vocali e hotwords** e passare tra le due schede. Aggiungere nomi ed espressioni nelle righe, cambiare bias, provare **Elimina** e **Cancella tutte**, poi **Annulla**: alla riapertura devono ricomparire i valori salvati. Il pulsante **Salva e chiudi** deve salvare entrambe le schede, preservando gli escape dei comandi vocali.
+1. Nell'Interprete premere **Comandi vocali / hotwords** e passare tra le due schede. Aggiungere nomi ed espressioni nelle righe, cambiare bias tra 0,1 e 5, provare **Elimina** e **Cancella tutte**, poi **Annulla**: alla riapertura devono ricomparire i valori salvati. Il pulsante **Salva e chiudi** deve salvare entrambe le schede, preservando gli escape dei comandi vocali. Verificare che l'avviso del bias menzioni parole simili e allucinazioni.
 2. Salvare `Giuseppe` e bias 1,5, poi avviare Community 64-L. In **Stato modello** verificare vocabolario, sequenze generate e conferma del caricamento; accanto al modello deve comparire `.vocabulary.json`. Ripetere l'avvio con un modello già presente prima dell'aggiornamento: anche in questo caso deve essere preparata la cache del vocabolario.
 3. Durante il riconoscimento modificare lista o bias e salvare. Il microfono deve continuare a funzionare e il report attivo deve restare distinto dalle modifiche in attesa. **Sospendi invio/Riprendi invio** non deve applicarle. Interrompere e riavviare il riconoscimento: il nuovo stato deve corrispondere ai valori salvati, conservando sottotitoli, chat e collegamento.
 4. Cambiare modello e ripetere l'avvio; verificare che le sequenze provengano dal nuovo vocabolario. Ripetere con Pro 32-L e una chiave valida, verificando l'esportazione monouso dei token e il successivo riutilizzo della cache.
 5. Provare un'espressione non rappresentabile e controllare il relativo messaggio nello stato. **Cancella tutte**, seguito da salvataggio e riavvio del riconoscimento, deve disattivare le hotword. Dopo lo stop il report conservato deve essere indicato come ultimo avvio, non come decoder ancora attivo.
 6. Pronunciare un piccolo insieme ripetibile di nomi con e senza hotword. Annotare modello, lista e bias: il caricamento corretto delle sequenze non dimostra da solo un miglioramento del riconoscimento. Verificare anche la modalità esterna: Dragon, audio e video devono funzionare come prima.
+
+## Lettura dei sottotitoli per l'Interprete
+
+1. In modalità integrata premere l'icona all'estrema destra della barra del riconoscimento. Verificare su Windows apertura non modale, cornice, spostamento, ridimensionamento e permanenza in primo piano. La finestra deve usare il tema chiaro principale, con i soli controlli **A− / A+** per il carattere, senza trasparenza o ritaglio.
+2. Aprirla dopo alcune frasi: deve mostrare subito il testo definitivo già prodotto, conservando ritorni a capo e correzioni retroattive. I provvisori restano nel registro; nuove frasi e comandi vocali devono aggiornare lo stesso testo destinato alla Sala.
+3. Durante **Sospendi invio** pronunciare una frase: deve rimanere esclusa anche dalla lettura locale. Premere **Pulisci sottotitoli** mentre l'invio è sospeso: entrambe le visualizzazioni devono svuotarsi. Riprendere l'invio e controllare il testo successivo.
+4. Cambiare dimensione del carattere e geometria, chiudere con la **X** e riaprire dall'icona: testo e regolazioni devono essere conservati, e l'icona deve riflettere la visibilità effettiva.
+5. Interrompere il riconoscimento e disconnettere: l'ultimo testo deve restare leggibile. Una nuova sessione integrata deve ripartire dal testo vuoto. Cambiare ruolo deve nascondere la finestra; chiudere l'applicazione deve chiuderla.
 
 ## Proiezione
 

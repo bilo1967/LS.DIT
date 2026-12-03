@@ -44,14 +44,14 @@ class Element {
 }
 
 // Native calls never expose a recognizer restart API to this controller.
-async function setup({words = "Università di Bologna\nDIT", active = false, status,
+async function setup({words = "Università di Bologna\nDIT", boost = 1.5, active = false, status,
   loadWords, saveWords, getStatus} = {}) {
   const elements = {};
   globalThis.document = {
     getElementById: id => elements[id] ||= new Element(),
     createElement: tag => new Element(tag)
   };
-  const persisted = {commands: [{t: "a capo", r: "\n"}, {t: "barra", r: "\\"}], words: {text: words, boost: 1.5}};
+  const persisted = {commands: [{t: "a capo", r: "\n"}, {t: "barra", r: "\\"}], words: {text: words, boost}};
   const calls = [];
   const logs = [];
   let pending = false;
@@ -133,6 +133,22 @@ test("a failed hotword save keeps the draft open and permits retry without losin
   await ui.submit();
   assert.equal(ui.persisted.words.text, "");
   assert.equal(ui.elements.voiceCommandsDialog.open, false);
+});
+
+test("legacy bias above five becomes a consistent unsaved draft until Save", async () => {
+  const ui = await setup({boost: 10, active: true});
+  await ui.open();
+  assert.equal(ui.elements.hotWordsBoost.value, "5");
+  assert.equal(ui.elements.hotWordsBoostValue.textContent, "5");
+  assert.match(ui.elements.hotWordsNotice.textContent, /Modifiche non salvate/);
+  assert.equal(ui.persisted.words.boost, 10);
+  assert.equal(ui.calls.some(([name]) => name.endsWith(".Save")), false);
+  ui.elements.cancelVoiceCommands.onclick();
+  assert.equal(ui.persisted.words.boost, 10);
+  await ui.open();
+  await ui.submit();
+  assert.equal(ui.persisted.words.boost, 5);
+  assert.match(ui.logs.at(-1)[0], /interrompi e riavvia/);
 });
 
 test("a list load failure cannot silently overwrite saved hotwords", async () => {

@@ -10,7 +10,7 @@
 <div class="shell">
   <header class="titlebar">
     <div class="brand"><img class="brand-logo" src="./lsdit.svg" alt="" aria-hidden="true"><strong>LS.DIT</strong><span id="roleTitle">Live Subtitles DIT</span></div>
-    <div class="header-actions"><button id="changeRole" class="subtle hidden">Cambia ruolo</button><button id="openVoiceCommands" class="subtle hidden" type="button">Comandi vocali</button><button id="openSettings" class="icon-button" title="Impostazioni" aria-label="Impostazioni">⚙ Setup</button></div>
+    <div class="header-actions"><button id="changeRole" class="subtle hidden">Cambia ruolo</button><button id="openVoiceCommands" class="subtle hidden" type="button">Comandi vocali / hotwords</button><button id="openSettings" class="icon-button" title="Impostazioni" aria-label="Impostazioni">⚙ Setup</button></div>
   </header>
   <section id="roleScreen" class="role-screen">
     <h1>Come utilizzi LS.DIT?</h1>
@@ -33,6 +33,7 @@
             <button id="speechTestToggle" class="secondary" type="button" title="Avvia o interrompi il riconoscimento vocale integrato">Avvia riconoscimento</button>
             <button id="clearSubtitles" class="secondary" type="button" title="Cancella i sottotitoli visualizzati in Sala">Pulisci sottotitoli</button>
             <button id="suspendSubtitles" class="secondary" type="button" aria-pressed="false" title="Sospende la trasmissione senza interrompere il riconoscimento">Sospendi invio</button>
+            <button id="toggleInterpreterPreview" class="secondary interpreter-preview-toggle" type="button" aria-pressed="false" title="Mostra sottotitoli interprete" aria-label="Mostra sottotitoli interprete"><svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" stroke-width="0" viewBox="0 0 256 256" width="20" height="20" aria-hidden="true"><path d="M232,64V48a16,16,0,0,0-16-16H40A16,16,0,0,0,24,48V64A16,16,0,0,0,40,80v96H32a8,8,0,0,0,0,16h88v17.38a24,24,0,1,0,16,0V192h88a8,8,0,0,0,0-16h-8V80A16,16,0,0,0,232,64ZM128,240a8,8,0,1,1,8-8A8,8,0,0,1,128,240ZM40,48H216V64H40ZM200,176H56V80H200Z"/></svg></button>
           </div>
         </div>
         <div id="roomControls" class="hidden">
@@ -85,8 +86,8 @@
       <p class="voice-help">Inserisci nomi, sigle o brevi frasi da favorire nel riconoscimento Kroko, una voce per riga.</p>
       <div class="hotwords-bias">
         <div><label for="hotWordsBoost">Bias</label><output id="hotWordsBoostValue" for="hotWordsBoost">1,5</output></div>
-        <div class="hotwords-bias-slider"><span>0,1</span><input id="hotWordsBoost" type="range" min="0.1" max="10" step="0.1" value="1.5"><span>10</span></div>
-        <p>Un valore più alto dà maggiore priorità a tutte le voci.</p>
+        <div class="hotwords-bias-slider"><span>0,1</span><input id="hotWordsBoost" type="range" min="0.1" max="5" step="0.1" value="1.5"><span>5</span></div>
+        <p>Un valore alto dà più priorità alle voci, ma rischia di modificare il riconoscimento di parole simili o determinare allucinazioni</p>
       </div>
       <div class="hotwords-list">
         <p id="hotWordsEmpty" class="hint">Nessuna hotword. Aggiungi le voci utili per questa conferenza.</p>

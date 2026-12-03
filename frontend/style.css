@@ -169,10 +169,15 @@ label{font-size:12px;font-weight:600;color:#516479}h1{font-size:24px;margin:0 0 
 /* The setup microphone selector is only shown for the Interpreter role. */
 #settingsMicrophoneRow[hidden]{display:none}
 
-/* Integrated recognition controls fit on one row and wrap on narrow windows. */
-#integratedSpeechControls{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+/* Keep the preview at the right edge; text labels wrap inside their buttons. */
+#integratedSpeechControls{display:flex;align-items:stretch;gap:6px;flex-wrap:nowrap;min-width:0}
 #integratedSpeechControls.hidden{display:none}
-#integratedSpeechControls button{white-space:nowrap}
+#integratedSpeechControls>button{flex:0 1 auto;min-width:0;min-height:36px;padding:6px 8px;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+#integratedSpeechControls>.interpreter-preview-toggle{display:inline-flex;align-items:center;justify-content:center;align-self:center;flex:0 0 36px;width:36px;height:36px;margin-left:auto;padding:7px}
+.interpreter-preview-toggle svg{display:block;flex:none;width:20px;height:20px}
+.interpreter-preview-toggle[aria-pressed="true"]{background:#dff0ff;border-color:#78aed3;color:#145d91}
+.interpreter-preview-toggle[aria-pressed="true"]:hover:not(:disabled){background:#cce8ff}
+.interpreter-preview-toggle:focus-visible{outline:2px solid #176a9f;outline-offset:2px}
 #suspendSubtitles[aria-pressed="true"]{border-color:#c18b31;color:#9b6817}
 
 /* Kroko model loading: spinner on the recognition button until native ready. */

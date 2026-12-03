@@ -25,6 +25,8 @@ I test Go sono accanto al modulo che verificano. Il pacchetto `internal/kroko` n
 
 `session-log.js` gestisce visualizzazione, copia, pulizia e scritture ordinate del registro. `kroko-speech.js`, `kroko-worklet.js` e `kroko-assembler.js` separano ciclo del riconoscitore, campioni audio e testo. I moduli di proiezione distinguono controlli della finestra, rendering e geometria del ritaglio.
 
+`interpreter-preview-window.js` collega l'icona della barra del riconoscimento alla finestra di lettura locale. `interpreter-preview.html`, `interpreter-preview.js` e `interpreter-preview.css` presentano il testo definitivo e i controlli del carattere, con lo stile chiaro della finestra principale.
+
 ## Backend desktop
 
 I servizi Wails separano le responsabilità:
@@ -33,6 +35,7 @@ I servizi Wails separano le responsabilità:
 - `VoiceCommandsService`: dizionario delle espressioni pronunciate.
 - `HotWordsService`: lista e bias delle hotword, con stato dell'avvio attivo o precedente e modifiche in attesa.
 - `ProjectionService`: ciclo della finestra indipendente, geometria, cornice e trasparenza.
+- `InterpreterPreviewService`: finestra di lettura dell'Interprete e ultimo snapshot locale, conservato anche prima dell'apertura.
 - `LogService`: file del registro per ruolo e sessione, attivi solo se esiste `logs/`.
 - `KrokoDiagnosticsService`: copia dei pacchetti testuali in uscita, attiva solo se esiste `debug/`.
 - `FrontendDiagnosticsService`: errori JavaScript in `debug/js-errors.log`, creando la cartella quando necessario.
@@ -40,6 +43,8 @@ I servizi Wails separano le responsabilità:
 Le configurazioni risiedono soltanto in `config/` accanto all'eseguibile. All'avvio vengono inizializzati i file di base mancanti; i due file delle hotword vengono creati al primo salvataggio. Le scritture passano per un file temporaneo. Le modifiche alle preferenze condividono la sincronizzazione necessaria a conservare i valori aggiornati dalla finestra di proiezione. Il [riferimento della configurazione](configuration.md) descrive file e campi.
 
 La finestra principale e quella di proiezione comunicano tramite eventi Wails con prefisso `sadit:projection:`. La proiezione viene nascosta e riutilizzata durante la sessione. La chiusura dell'applicazione notifica la controparte, salva la geometria e termina il runtime.
+
+La finestra di lettura dell'Interprete riceve snapshot con revisione crescente tramite `InterpreterPreviewService` e gli eventi `lsdit:interpreter-preview:`. Il renderer recupera lo snapshot iniziale e conserva ritorni a capo e correzioni. È una finestra non modale, con cornice, ridimensionabile, opaca e sempre in primo piano. La X la nasconde e notifica lo stato al pulsante; la stessa finestra viene riutilizzata, conservando le regolazioni solo durante l'esecuzione dell'applicazione.
 
 ## Collegamento fra Interprete e Sala
 
@@ -72,6 +77,8 @@ Il canale dati trasmette uno **snapshot cumulativo** con revisione crescente, an
 ```
 
 La Sala accetta soltanto revisioni più recenti e aggiorna la proiezione con `textContent`. I parziali non vengono proiettati. `subtitle-clear` svuota il testo senza azzerare la numerazione delle revisioni; `subtitle-state` comunica riconoscimento attivo e sospensione dell'invio. I segmenti pronunciati durante la sospensione non vengono aggiunti allo snapshot condiviso.
+
+La lettura locale dell'Interprete segue gli stessi snapshot definitivi, compreso lo svuotamento richiesto durante la sospensione dell'invio. Stop e disconnessione conservano l'ultimo testo; l'avvio di una nuova sessione integrata lo azzera. Il cambio di ruolo nasconde la finestra e la chiusura dell'applicazione la termina.
 
 Il registro operativo riporta aggiunte e correzioni locali. Il JSONL diagnostico conserva invece gli snapshot cumulativi esatti per confrontare ciò che è stato riconosciuto con ciò che è stato inviato.
 

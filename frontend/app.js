@@ -5,6 +5,7 @@ import { initSessionLog } from "./session-log.js";
 import { replaceMicrophoneTrack, listAudioDevices } from "./audio-devices.js";
 import { initSettings } from "./settings.js";
 import { initProjectionWindow } from "./projection-window.js";
+import { initInterpreterPreview } from "./interpreter-preview-window.js";
 import { initKrokoSpeech } from "./kroko-speech.js";
 import { initVoiceCommands } from "./voice-commands.js";
 
@@ -47,6 +48,11 @@ const projectionWindow = initProjectionWindow({
   onShown: () => { if (remoteStream && !projectionConnected) probeProjection(); },
   savePreference: partial => savePrefs({room:partial}),
   failure,
+});
+const interpreterPreview = initInterpreterPreview({
+  button: $("toggleInterpreterPreview"),
+  getSnapshot: () => speech.snapshot(),
+  failure: (message, error) => log(message, error.message, "error"),
 });
 
 // Preserve the exact outgoing subtitle snapshot in the portable diagnostic JSONL.
@@ -125,6 +131,7 @@ function connectionActive(yes) {
 // End the current session before applying the selected role and its devices.
 function newRole(next) {
   disconnect(false);
+  void interpreterPreview.hide();
   role = next;
   persistLog("StartSession",role);
   $("openVoiceCommands").classList.add("hidden");
@@ -867,6 +874,8 @@ const speech = initKrokoSpeech({
     updateTransmissionIndicator();
   },
   onTranscript: payload => {
+    // Clear and corrections also reach the local reader while sending is suspended.
+    void interpreterPreview.update(payload);
     if (!subtitleTransmissionSuspended) sendSubtitlePacket(payload);
   },
   onInterim: logInterim,
@@ -879,6 +888,7 @@ $("chooseInterpreter").onclick = () => newRole("interpreter");
 $("chooseRoom").onclick = () => newRole("room");
 $("changeRole").onclick = () => {
   disconnect(false);
+  void interpreterPreview.hide();
   role = null;
   $("workspace").classList.add("hidden");
   $("roleScreen").classList.remove("hidden");

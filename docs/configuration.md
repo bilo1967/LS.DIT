@@ -54,6 +54,8 @@ Una stringa vuota seleziona il dispositivo predefinito. Il cambio del microfono 
 
 La geometria viene salvata dopo spostamenti/ridimensionamenti con un breve ritardo e alla chiusura dell'applicazione. Se cambia la disposizione dei monitor, a programma chiuso si può eliminare il campo `room.projection` per tornare alla posizione iniziale. La trasparenza riguarda soltanto il testo. Tema e dimensione del carattere sono controlli della finestra e non campi persistenti di questo file.
 
+La finestra di lettura dell'Interprete conserva posizione, dimensioni e dimensione del carattere mentre viene nascosta e riaperta nella stessa esecuzione. Queste regolazioni rimangono in memoria; non aggiungono campi a `preferences.json`. La finestra usa lo stile chiaro dell'interfaccia principale, con cornice e permanenza in primo piano.
+
 ## Modello e segmentazione: kroko.json
 
 ```json
@@ -91,7 +93,7 @@ Il file è un array di oggetti con `t` (espressione pronunciata) e `r` (sostituz
 ]
 ```
 
-L'applicazione fornisce un dizionario iniziale, modificabile nella scheda **Comandi vocali** della finestra **Comandi vocali e hotwords**. Gli spazi nelle sostituzioni sono significativi; `\n` rappresenta un ritorno a capo nel JSON e nell'editor. `#M` rende maiuscola la lettera successiva. Sono ammesse fino a 300 voci, con espressioni non vuote di massimo 160 byte e sostituzioni di massimo 300 byte.
+L'applicazione fornisce un dizionario iniziale, modificabile nella scheda **Comandi vocali** aperta dal pulsante **Comandi vocali / hotwords**. Gli spazi nelle sostituzioni sono significativi; `\n` rappresenta un ritorno a capo nel JSON e nell'editor. `#M` rende maiuscola la lettera successiva. Sono ammesse fino a 300 voci, con espressioni non vuote di massimo 160 byte e sostituzioni di massimo 300 byte.
 
 ## Hotwords: hotwords-list.txt e hotwords.json
 
@@ -101,7 +103,9 @@ L'applicazione fornisce un dizionario iniziale, modificabile nella scheda **Coma
 {"boost": 1.5}
 ```
 
-Nella scheda **Hotwords**, **+ Aggiungi** inserisce una riga, **Elimina** rimuove quella selezionata e **Cancella tutte** svuota la lista in corso di editing. Queste operazioni diventano persistenti con **Salva e chiudi**, comune alle due schede; **Annulla** scarta le modifiche. Il bias va da 0,1 a 10, con passo 0,1 e valore iniziale 1,5. Una lista vuota disattiva le hotword.
+Nella scheda **Hotwords**, **+ Aggiungi** inserisce una riga, **Elimina** rimuove quella selezionata e **Cancella tutte** svuota la lista in corso di editing. Queste operazioni diventano persistenti con **Salva e chiudi**, comune alle due schede; **Annulla** scarta le modifiche. Lo slider del bias va da 0,1 a 5, con passo 0,1 e valore iniziale 1,5. Una lista vuota disattiva le hotword. L'avviso dello slider è:
+
+> Un valore alto dà più priorità alle voci, ma rischia di modificare il riconoscimento di parole simili o determinare allucinazioni
 
 Il salvataggio non interrompe un riconoscimento attivo. Le nuove hotword entrano in uso al prossimo **Avvia riconoscimento**, anche quando si è cambiato modello. **Sospendi invio** non ricarica il decoder. **Stato modello** distingue le impostazioni salvate in attesa dal report del processo attivo o dell'ultimo avvio; mostra vocabolario, sequenze generate, parole non rappresentabili e conferma del caricamento. L'estrazione del vocabolario e il report richiedono l'avvio del modello: il solo salvataggio non scarica o avvia Kroko.
 

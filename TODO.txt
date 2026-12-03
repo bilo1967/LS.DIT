@@ -13,6 +13,9 @@ Attività aperte
   eventuali miglioramenti della tokenizzazione restano una fase successiva.
 - Completare le prove di proiezione: tema chiaro/scuro, trasparenza
   0/50/100%, cornice nativa, riapertura e passaggio tra video e testo.
+- Verificare su Windows la finestra di lettura dell'Interprete:
+  primo piano, ridimensionamento, chiusura/riapertura e testo dopo
+  sospensione, pulizia, disconnessione e cambio ruolo.
 - Valutare il salvataggio della geometria soltanto alla chiusura
   dell'applicazione, definendo il comportamento dopo crash e crop.
   Attualmente il salvataggio avviene con debounce e alla chiusura.
@@ -31,6 +34,12 @@ Attività aperte
 Cambiamenti significativi
 -------------------------
 
+- Finestra di lettura dell'Interprete: testo definitivo cumulativo,
+  correzioni e a capo, dimensione del carattere regolabile, cornice
+  e permanenza in primo piano. L'icona nella barra del riconoscimento
+  mostra/nasconde la stessa finestra; le regolazioni restano in memoria.
+- Editor accessibile da Comandi vocali / hotwords; bias da 0,1 a 5
+  con avviso su parole simili e possibili allucinazioni.
 - Hotword Kroko: editor a due schede con lista per righe e bias globale,
   cache del vocabolario Community/Pro e report del decoder. Le modifiche
   salvate si applicano al prossimo avvio del riconoscimento; sospendere

@@ -6,6 +6,13 @@ const invoke = (method, ...args) => callService("HotWordsService", method, ...ar
 const modelLabels = {"64": "Community 64-L", "128": "Community 128-L", pro32: "Pro 32-L"};
 const languageLabels = {IT: "Italiano", EN: "Inglese", ES: "Spagnolo", DE: "Tedesco", FR: "Francese",
   PT: "Portoghese", JP: "Giapponese", BG: "Bulgaro", PL: "Polacco", SV: "Svedese"};
+const minBoost = 0.1;
+const maxBoost = 5;
+
+// Match the range control's limits and step, including settings from older builds.
+function sliderBoost(value) {
+  return Math.round(Math.min(maxBoost, Math.max(minBoost, value)) * 10) / 10;
+}
 
 // Runtime reports carry catalog filenames; render the language and model instead.
 function modelLabel(id) {
@@ -55,7 +62,7 @@ export function initHotWords({ dialog }) {
   // Empty draft rows are harmless; an empty saved list disables managed hotwords.
   function read() {
     if (!loaded) throw new Error("Attendi il caricamento delle hotwords prima di salvare.");
-    if (!Number.isFinite(boost) || boost <= 0) throw new Error("Il bias deve essere un numero maggiore di zero.");
+    if (!Number.isFinite(boost) || boost < minBoost || boost > maxBoost) throw new Error("Il bias deve essere compreso tra 0,1 e 5.");
     const value = draft();
     if (value.text.includes("\0")) throw new Error("Le hotwords contengono un carattere non valido.");
     return value;
@@ -182,7 +189,8 @@ export function initHotWords({ dialog }) {
     const value = await invoke("Load");
     if (current !== generation || !dialog.open) return;
     saved = {text: phrases(value.text).join("\n"), boost: Number(value.boost)};
-    boost = saved.boost;
+    if (!Number.isFinite(saved.boost) || saved.boost <= 0) throw new Error("Il bias salvato non è valido.");
+    boost = sliderBoost(saved.boost);
     for (const phrase of phrases(saved.text)) addRow(phrase);
     slider.value = String(boost);
     $("hotWordsBoostValue").textContent = boost.toLocaleString("it-IT", {maximumFractionDigits: 1});
@@ -221,7 +229,8 @@ export function initHotWords({ dialog }) {
   };
   $("clearHotWords").onclick = () => { rows.replaceChildren(); updateRows(); };
   slider.oninput = () => {
-    boost = Number(slider.value);
+    boost = sliderBoost(Number(slider.value));
+    slider.value = String(boost);
     $("hotWordsBoostValue").textContent = boost.toLocaleString("it-IT", {maximumFractionDigits: 1});
     updateNotice();
   };

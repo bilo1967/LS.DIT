@@ -68,18 +68,35 @@ il testo. Il cambio di modello vale dal successivo avvio del
 riconoscimento. Cuffie e ingresso della Sala si possono cambiare
 anche durante la sessione.
 
+LETTURA DEI SOTTOTITOLI PER L'INTERPRETE
+--------------------------------------
+
+L'icona all'estrema destra della barra del riconoscimento apre una
+finestra indipendente, con cornice, spostabile, ridimensionabile e
+sempre in primo piano. Mostra il testo definitivo destinato alla Sala,
+con ritorni a capo e correzioni. A− e A+ regolano il carattere;
+lo stile chiaro è quello dell'interfaccia principale.
+
+Le frasi pronunciate durante Sospendi invio restano escluse anche qui.
+Pulisci sottotitoli svuota la finestra anche con l'invio sospeso.
+La X la nasconde e aggiorna l'icona; riaprirla conserva testo e
+regolazioni finché l'applicazione rimane aperta. Stop e disconnessione
+conservano l'ultimo testo. Una nuova sessione integrata riparte da vuoto;
+cambiare ruolo nasconde la finestra. Chiudere l'applicazione la chiude.
+
 HOTWORDS
 --------
 
-La finestra Comandi vocali e hotwords contiene due schede. Hotwords
+Il pulsante Comandi vocali / hotwords apre un editor a due schede. Hotwords
 permette di favorire nomi, sigle o brevi espressioni durante il
 riconoscimento Kroko, con una voce per riga.
 
 + Aggiungi inserisce una riga; Elimina rimuove la relativa voce;
 Cancella tutte svuota la lista in corso di editing. Solo Salva e chiudi
 conserva le modifiche di entrambe le schede. Annulla le scarta.
-Il Bias vale per l'intera lista: da 0,1 a 10, passo 0,1, inizialmente
-1,5. Una lista vuota disattiva le hotword.
+Il Bias vale per l'intera lista: da 0,1 a 5, passo 0,1, inizialmente
+1,5. Una lista vuota disattiva le hotword. L'avviso dello slider ricorda:
+Un valore alto dà più priorità alle voci, ma rischia di modificare il riconoscimento di parole simili o determinare allucinazioni
 
 Se il riconoscimento è attivo, salvare non lo riavvia. Per applicare
 le modifiche premere Interrompi riconoscimento e poi Avvia riconoscimento.

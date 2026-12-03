@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LS.DIT - Sottotitoli interprete</title>
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./interpreter-preview.css">
+</head>
+<body class="interpreter-preview">
+  <div class="preview-toolbar" role="toolbar" aria-label="Dimensione dei sottotitoli">
+    <button id="previewFontDecrease" class="secondary" type="button" title="Riduci dimensione sottotitoli" aria-label="Riduci dimensione sottotitoli">A−</button>
+    <button id="previewFontIncrease" class="secondary" type="button" title="Aumenta dimensione sottotitoli" aria-label="Aumenta dimensione sottotitoli">A+</button>
+  </div>
+  <div class="preview-stage">
+    <main id="previewViewport" class="preview-viewport" role="log" aria-live="off" aria-label="Sottotitoli dell'interprete" tabindex="0">
+      <div class="preview-bottom"><div id="previewText"></div></div>
+    </main>
+    <div id="previewPlaceholder" class="preview-placeholder">In attesa dei sottotitoli…</div>
+  </div>
+<script src="./js-diagnostics.js"></script>
+<script type="module" src="./interpreter-preview.js"></script>
+</body>
+</html>

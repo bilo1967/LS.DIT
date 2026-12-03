@@ -1,0 +1,11 @@
+html,body{height:100%}
+.interpreter-preview{display:flex;flex-direction:column;min-width:0;background:#fff}
+.interpreter-preview [hidden]{display:none!important}
+.preview-toolbar{display:flex;justify-content:flex-end;gap:6px;flex:none;padding:6px 10px;border-bottom:1px solid #d9e3ed;background:#f6f9fc}
+.preview-toolbar button{min-width:36px;padding:4px 8px;font-size:16px;line-height:1.4;font-weight:600}
+.preview-toolbar button:focus-visible,.preview-viewport:focus-visible{outline:2px solid #176a9f;outline-offset:-2px}
+.preview-stage{position:relative;flex:1;min-height:0}
+.preview-viewport{--subtitle-size:32px;height:100%;padding:16px 20px;overflow:auto;overscroll-behavior:contain;font-size:var(--subtitle-size);font-weight:500;line-height:1.35}
+.preview-bottom{min-height:100%;display:flex;flex-direction:column;justify-content:flex-end}
+#previewText{flex:0 0 auto;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.preview-placeholder{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;padding:20px;text-align:center;color:#7a8b9b}

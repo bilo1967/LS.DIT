@@ -47,6 +47,7 @@ func Run(assets fs.FS, buildNumber string) error {
 	registerKrokoStream(app, config, diagnostics, hotwords)
 	projection := &ProjectionService{app: app, config: config, buildNumber: buildNumber}
 	app.RegisterService(application.NewService(projection))
+	app.RegisterService(application.NewService(&InterpreterPreviewService{app: app}))
 
 	window := app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Name:      "main",

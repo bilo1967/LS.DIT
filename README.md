@@ -30,9 +30,15 @@ I risultati provvisori compaiono solo nel registro dell'Interprete; la Sala rice
 - **Sospendi invio** lascia attivo il riconoscimento ma esclude dall'invio i segmenti pronunciati durante la sospensione. **Riprendi invio** prosegue con i segmenti successivi.
 - **Interrompi riconoscimento** libera il microfono e arresta il motore locale; chat e collegamento con la Sala rimangono disponibili.
 
+### Lettura dei sottotitoli per l'Interprete
+
+L'icona all'estrema destra della barra del riconoscimento apre una finestra di lettura indipendente, con cornice, spostabile, ridimensionabile e sempre in primo piano. Mostra il testo definitivo destinato alla Sala, conservando ritorni a capo e correzioni dei segmenti precedenti. I pulsanti **A− / A+** regolano la dimensione del carattere; lo stile chiaro è quello dell'interfaccia principale.
+
+**Pulisci sottotitoli** svuota anche questa finestra durante la sospensione dell'invio; le frasi pronunciate mentre l'invio è sospeso restano escluse. La **X** nasconde la finestra e aggiorna l'icona: riaprendola si ritrovano testo e regolazioni. Stop e disconnessione conservano l'ultimo testo; una nuova sessione integrata riparte dal testo vuoto. Cambiare ruolo nasconde la finestra; chiudere l'applicazione chiude anche la finestra di lettura.
+
 ### Hotwords
 
-La finestra **Comandi vocali e hotwords** ha due schede. **Hotwords** permette di indicare nomi, sigle o brevi espressioni da favorire durante il riconoscimento Kroko. Ogni riga contiene un'espressione; **+ Aggiungi**, **Elimina** e **Cancella tutte** modificano la lista in corso di editing. Solo **Salva e chiudi** conserva le modifiche; **Annulla** le scarta. Il **Bias** vale per tutta la lista: da 0,1 a 10, passo 0,1, valore iniziale 1,5. Una lista vuota disattiva le hotword.
+Il pulsante **Comandi vocali / hotwords** apre l'editor a due schede. **Hotwords** permette di indicare nomi, sigle o brevi espressioni da favorire durante il riconoscimento Kroko. Ogni riga contiene un'espressione; **+ Aggiungi**, **Elimina** e **Cancella tutte** modificano la lista in corso di editing. Solo **Salva e chiudi** conserva le modifiche; **Annulla** le scarta. Il **Bias** vale per tutta la lista: da 0,1 a 5, passo 0,1, valore iniziale 1,5. Una lista vuota disattiva le hotword. Valori alti possono alterare parole simili o produrre allucinazioni.
 
 Le hotword salvate si applicano al prossimo **Avvia riconoscimento**. Durante una conferenza il salvataggio non riavvia Kroko: per applicare le modifiche premere **Interrompi riconoscimento**, poi **Avvia riconoscimento**. **Sospendi invio** mantiene il motore attivo e non ricarica la lista. **Stato modello** distingue le impostazioni in attesa dal report del riconoscimento attivo o dell'ultimo avvio, comprese sequenze caricate e parole non rappresentabili. Le hotword aiutano il decoder ma non garantiscono la trascrizione desiderata.
 

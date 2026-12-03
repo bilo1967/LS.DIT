@@ -26,6 +26,7 @@ func TestFrontendServicePackageMatchesRuntimeBindings(t *testing.T) {
 		reflect.TypeFor[LogService](),
 		reflect.TypeFor[FrontendDiagnosticsService](),
 		reflect.TypeFor[ProjectionService](),
+		reflect.TypeFor[InterpreterPreviewService](),
 	}
 	for _, service := range services {
 		if service.PkgPath() != frontendPackage {
