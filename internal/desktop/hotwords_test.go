@@ -325,7 +325,7 @@ func TestHotWordsInvalidJSONEntriesDoNotLoad(t *testing.T) {
 		`{"entries":null}`,
 		`{"entries":[{"text":"DIT","bias":-5.1}]}`,
 		`{"entries":[{"text":"DIT"},{"text":" DIT ","bias":0}]}`,
-		`{"entries":[{"text":"DIT\\nForlì"}]}`,
+		`{"entries":[{"text":"DIT\nForlì"}]}`,
 		`{"entries":[]}{}`,
 	} {
 		if err := service.store.WriteFile("hotwords.json", []byte(data)); err != nil {
