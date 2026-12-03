@@ -44,7 +44,11 @@ func RunAudio(conn Stream, process *Process, model Model, loadMs int64, diagnost
 	var socket *websocket.Conn
 	var readers sync.WaitGroup
 	defer func() {
-		if runErr != nil && conn.Context().Err() == nil {
+		// Receive can observe the parent's cancellation before it reaches ctx.
+		// Check before our own Close, which also cancels a still-active stream.
+		if conn.Context().Err() != nil {
+			runErr = nil
+		} else if runErr != nil {
 			_ = conn.SendJSON(map[string]string{"type": "error", "message": runErr.Error()})
 		}
 		cancel()

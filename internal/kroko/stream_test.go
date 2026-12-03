@@ -66,6 +66,23 @@ func (s *memoryStream) SendJSON(value any) error {
 	return nil
 }
 
+// readyFailureStream makes cancellation or a transport failure during startup deterministic.
+type readyFailureStream struct {
+	*memoryStream
+	failure       error
+	cancelAtReady bool
+}
+
+func (s *readyFailureStream) SendJSON(value any) error {
+	if packet, ok := value.(map[string]any); ok && packet["type"] == "ready" {
+		if s.cancelAtReady {
+			s.cancel()
+		}
+		return s.failure
+	}
+	return s.memoryStream.SendJSON(value)
+}
+
 // protocolServer runs only the local WebSocket protocol, without model weights.
 func protocolServer(t *testing.T, handler func(*websocket.Conn) error) (*Process, <-chan error) {
 	t.Helper()
@@ -219,5 +236,52 @@ func TestRunAudioCancellationClosesBothReaders(t *testing.T) {
 		if packet["type"] == "error" {
 			t.Fatalf("cancellation emitted an error: %#v", packet)
 		}
+	}
+}
+
+func TestRunAudioReadyFailureDistinguishesCancellation(t *testing.T) {
+	for _, test := range []struct {
+		name    string
+		cancel  bool
+		failure error
+	}{
+		{"cancelled", true, context.Canceled},
+		{"transport failure", false, errors.New("desktop transport unavailable")},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			process, serverResult := protocolServer(t, func(socket *websocket.Conn) error {
+				if _, _, err := socket.ReadMessage(); err == nil {
+					return errors.New("failed startup unexpectedly sent audio")
+				}
+				return nil
+			})
+			stream := &readyFailureStream{memoryStream: newMemoryStream(t), failure: test.failure, cancelAtReady: test.cancel}
+			model, _ := ModelForID("64")
+			result := make(chan error, 1)
+			go func() { result <- RunAudio(stream, process, model, 0, Diagnostics{}) }()
+			err := awaitRun(t, result)
+			if test.cancel && err != nil {
+				t.Fatalf("normal cancellation returned an error: %v", err)
+			}
+			if !test.cancel && !errors.Is(err, test.failure) {
+				t.Fatalf("transport failure was lost: got %v; want %v", err, test.failure)
+			}
+			if err := awaitRun(t, serverResult); err != nil {
+				t.Fatal(err)
+			}
+			if stream.Context().Err() == nil {
+				t.Fatal("desktop input was not closed")
+			}
+			wantErrors := 1
+			if test.cancel {
+				wantErrors = 0
+			}
+			if len(stream.packets) != wantErrors {
+				t.Fatalf("unexpected error packets: %#v", stream.packets)
+			}
+			if wantErrors == 1 && (stream.packets[0]["type"] != "error" || stream.packets[0]["message"] != test.failure.Error()) {
+				t.Fatalf("transport failure was not reported exactly once: %#v", stream.packets)
+			}
+		})
 	}
 }

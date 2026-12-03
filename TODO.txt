@@ -34,6 +34,9 @@ Attività aperte
 Cambiamenti significativi
 -------------------------
 
+- Cancellazione dello stream audio: normalizzato il risultato anche
+  quando il contesto interno riceve la cancellazione dopo il trasporto.
+  Gli errori effettivi restano segnalati; aggiunta copertura di regressione.
 - Tokenizzazione hotword Greedy predefinita: token valido più lungo
   da sinistra a destra, con fallback sull'intera frase alla precedente
   ricerca dinamica. Stato modello segnala il metodo e i fallback;

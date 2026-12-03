@@ -28,7 +28,7 @@ La generazione delle risorse usa `winres/winres.json` e le icone nelle diverse r
 | Area | Verifica automatica |
 | --- | --- |
 | `internal/desktop/` | Configurazione, comandi vocali, salvataggio e stato delle hotword, diagnostica |
-| `internal/kroko/` | Configurazione del motore, modelli, vocabolario, Greedy e fallback sull'intera frase, metodo Dynamic, downloader e protocollo audio |
+| `internal/kroko/` | Configurazione del motore, modelli, vocabolario, Greedy e fallback sull'intera frase, metodo Dynamic, downloader e protocollo audio; cancellazione normale distinta dagli errori di trasporto anche durante l'avvio |
 | `internal/portable/` | Percorsi portatili e lettura/scrittura dei file |
 | `tests/` | Assemblaggio sottotitoli, log, ciclo del riconoscitore, editor comandi vocali/hotword, lettura locale dell'Interprete e proiezione |
 
