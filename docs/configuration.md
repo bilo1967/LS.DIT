@@ -98,7 +98,7 @@ L'applicazione fornisce un dizionario iniziale, modificabile nella scheda **Coma
 
 ## Hotwords: hotwords.json
 
-`config/hotwords.json` contiene la lista, il bias globale e il metodo di tokenizzazione. La lista è condivisa dai modelli; le sequenze di token vengono ricavate dal vocabolario del modello effettivamente avviato. In assenza del file, l'applicazione usa una lista vuota, bias 1,5 e metodo `greedy`.
+`config/hotwords.json` contiene la lista, il bias globale e il metodo di tokenizzazione. La lista è condivisa dai modelli; le sequenze di token vengono ricavate dal vocabolario del modello effettivamente avviato. In assenza del file, l'applicazione usa una lista vuota, bias 1,5 e metodo `dynamic`.
 
 ```json
 {
@@ -120,9 +120,9 @@ L'applicazione fornisce un dizionario iniziale, modificabile nella scheda **Coma
 L'array `entries` è obbligatorio (anche vuoto). Ogni bias specifico sostituisce il globale e deve essere finito, tra −5 e 5. Una voce senza bias eredita `boost`; **0** esclude soltanto quella voce dal decoder. Il testo e il suo bias sono salvati insieme. Il confronto delle espressioni usa NFC e spazi singoli, preservando maiuscole e minuscole. I valori nell'esempio sono una possibile prova, non una taratura verificata sul riconoscimento. Il vecchio formato a due file non viene importato: sostituire il vecchio JSON con quello nuovo oppure rimuoverlo per ripartire da una lista vuota. Il file temporaneo tokenizzato destinato a Kroko resta separato dalla configurazione.
 
 
-`tokenization` accetta `greedy` e `dynamic`; se manca, anche in un file precedente, viene usato `greedy`. Il primo sceglie il token valido più lungo da sinistra a destra. Se completa la frase produce una sola sequenza; altrimenti riprova l'intera frase con la programmazione dinamica, fino a tre alternative. `dynamic` usa direttamente il metodo **Dinamico**. **Stato modello** mostra **Longest match** oppure **Dinamico** e segnala i fallback. Entrambi preservano normalizzazione NFC, maiuscole/minuscole e convenzioni di spazi e `▁`.
+`tokenization` accetta `greedy` e `dynamic`; se manca, anche in un file precedente, viene usato `dynamic`. Il primo sceglie il token valido più lungo da sinistra a destra. Se completa la frase produce una sola sequenza; altrimenti riprova l'intera frase con la programmazione dinamica, fino a tre alternative. `dynamic` usa direttamente il metodo **Dinamico**. **Stato modello** mostra **Longest match** oppure **Dinamico** e segnala i fallback. Entrambi preservano normalizzazione NFC, maiuscole/minuscole e convenzioni di spazi e `▁`.
 
-Per un confronto, impostare `"tokenization":"dynamic"` nello stesso JSON, poi interrompere e riavviare il riconoscimento. Per tornare al default usare `greedy`. La scelta non ha un controllo nell'interfaccia e viene conservata quando l'editor salva lista e bias. Cambiare metodo non modifica la lista né il bias e non forza un riavvio del motore.
+Per un confronto, impostare `"tokenization":"greedy"` nello stesso JSON, poi interrompere e riavviare il riconoscimento. Per tornare al default usare `dynamic`. La scelta non ha un controllo nell'interfaccia e viene conservata quando l'editor salva lista e bias. Cambiare metodo non modifica la lista né il bias e non forza un riavvio del motore.
 
 Nella scheda **Hotwords**, **+ Aggiungi** inserisce una riga; **INVIO** nel testo o nel bias di una voce compilata mantiene aperto l'editor e passa a una nuova riga. Il campo bias accanto al testo è facoltativo: vuoto usa il globale, positivo favorisce, negativo penalizza, 0 disattiva la voce. Espressioni duplicate con bias diversi vengono segnalate prima del salvataggio. **Elimina** rimuove la voce selezionata e il suo bias; **Cancella tutte** svuota la lista in corso di editing. Queste operazioni diventano persistenti con **Salva e chiudi**, comune alle due schede; **Annulla** scarta le modifiche. L'editor riapre l'ultima scheda utilizzata, anche dopo il riavvio dell'applicazione. Lo slider globale va da 0,1 a 5, con passo 0,1 e valore iniziale 1,5. Una lista vuota o con tutte le voci a zero disattiva le hotword. L'avviso dello slider è:
 

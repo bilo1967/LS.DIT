@@ -44,7 +44,7 @@ Il **Bias globale** va da 0,1 a 5, con passo 0,1 e valore iniziale 1,5. Un campo
 
 Le hotword salvate si applicano al prossimo **Avvia riconoscimento**. Durante una conferenza il salvataggio non riavvia Kroko: per applicare le modifiche premere **Interrompi riconoscimento**, poi **Avvia riconoscimento**. **Sospendi invio** mantiene il motore attivo e non ricarica la lista. **Stato modello** distingue le impostazioni in attesa dal report del riconoscimento attivo o dell'ultimo avvio, comprese sequenze caricate e parole non rappresentabili. Le hotword aiutano il decoder ma non garantiscono la trascrizione desiderata.
 
-La tokenizzazione predefinita **Greedy** sceglie da sinistra a destra il token valido più lungo. Se non riesce a completare un'espressione, riprova tutta la frase con la precedente ricerca dinamica, segnalando il fallback in **Stato modello**. Per confrontare i due metodi si può impostare `"tokenization":"dynamic"` in `config/hotwords.json` e riavviare il riconoscimento; [configuration.md](docs/configuration.md) descrive l'opzione.
+La tokenizzazione opzionale **Greedy** sceglie da sinistra a destra il token valido più lungo. Se non riesce a completare un'espressione, riprova tutta la frase con la precedente ricerca dinamica, segnalando il fallback in **Stato modello**. Per confrontare i due metodi si può impostare `"tokenization":"greedy"` in `config/hotwords.json` e riavviare il riconoscimento; [configuration.md](docs/configuration.md) descrive l'opzione.
 
 ## Proiezione e registro
 

@@ -50,9 +50,9 @@ export function initHotWords({ dialog }) {
   const details = $("hotWordsDetails");
   const panel = $("hotWordsPanel");
   let loaded = false;
-  let saved = {text: "", boost: 1.5, tokenization: "greedy"};
+  let saved = {text: "", boost: 1.5, tokenization: "dynamic"};
   let boost = 1.5;
-  let tokenization = "greedy";
+  let tokenization = "dynamic";
   let state = {active: false, pending: false, status: {mode: "inactive"}};
   let statusError = "";
   let generation = 0;
@@ -242,7 +242,7 @@ export function initHotWords({ dialog }) {
     updateRows();
     const value = await invoke("Load");
     if (current !== generation || !dialog.open) return;
-    saved = {text: phrases(value.text).join("\n"), boost: Number(value.boost), tokenization: value.tokenization || "greedy"};
+    saved = {text: phrases(value.text).join("\n"), boost: Number(value.boost), tokenization: value.tokenization || "dynamic"};
     if (!Number.isFinite(saved.boost) || saved.boost <= 0) throw new Error("Il bias salvato non è valido.");
     if (!Object.hasOwn(tokenizationLabels, saved.tokenization)) throw new Error("Il metodo di tokenizzazione salvato non è valido.");
     if (value.biases != null && (typeof value.biases !== "object" || Array.isArray(value.biases)))

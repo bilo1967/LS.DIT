@@ -356,7 +356,7 @@ test("editing and cancelling a list or bias preserves the selected dynamic token
   assert.equal(ui.calls.some(([name]) => /Restart|Reload|Stop|Start/.test(name)), false);
 });
 
-test("a legacy payload without tokenization uses greedy without changing the report", async () => {
+test("a legacy payload without tokenization uses dynamic without changing the report", async () => {
   const ui = await setup({loadWords: async () => ({text: "DIT", boost: 1.5}),
     status: {mode: "loaded", tokenization: "dynamic", entries: [{phrase: "DIT", tokenization: "dynamic", sequences: ["▁DIT"]}]}});
   await ui.open();
@@ -364,7 +364,7 @@ test("a legacy payload without tokenization uses greedy without changing the rep
   assert.match(ui.elements.hotWordsStatus.textContent, /Tokenizzazione: Dinamico/);
   assert.doesNotMatch(ui.elements.hotWordsStatus.textContent, /Ripiego/);
   await ui.submit();
-  assert.deepEqual(ui.persisted.words, {text: "DIT", boost: 1.5, tokenization: "greedy"});
+  assert.deepEqual(ui.persisted.words, {text: "DIT", boost: 1.5, tokenization: "dynamic"});
 });
 
 test("decoder status identifies fallback only on the affected entry, independent of saved settings", async () => {

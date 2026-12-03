@@ -25,13 +25,13 @@ type HotWords struct {
 
 // DefaultHotWords starts with an empty list and the same bias as DIT.tafono.
 func DefaultHotWords() HotWords {
-	return HotWords{Boost: 1.5, Tokenization: "greedy"}
+	return HotWords{Boost: 1.5, Tokenization: "dynamic"}
 }
 
 // EffectiveTokenization applies the default to configurations saved before the option existed.
 func (words HotWords) EffectiveTokenization() string {
 	if words.Tokenization == "" {
-		return "greedy"
+		return "dynamic"
 	}
 	return words.Tokenization
 }

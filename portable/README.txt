@@ -105,7 +105,7 @@ Stato modello distingue le modifiche in attesa dal report del processo
 attivo o dell'ultimo avvio; mostra sequenze caricate e parole non
 rappresentabili. Il bias aiuta il decoder ma non garantisce il risultato.
 
-Il metodo predefinito Greedy sceglie da sinistra a destra il token valido
+Il metodo opzionale Greedy sceglie da sinistra a destra il token valido
 più lungo e produce una sola sequenza completa. Se si blocca, riprova
 l'intera frase con la precedente ricerca dinamica, fino a tre alternative.
 Stato modello segnala questo fallback. La lista inserita, il bias e le
@@ -167,10 +167,10 @@ config\hotwords.json
   Lista, bias e metodo in un unico file JSON. Esempio:
   {"boost":1.5,"tokenization":"greedy","entries":[{"text":"DIT"},{"text":"Cechi","bias":-0.5}]}
   Il bias di una voce, se assente, eredita quello globale. Zero disattiva
-  la voce. Il campo tokenization assente equivale a greedy; dynamic
-  seleziona il metodo Dinamico. L'editor conserva il metodo scelto.
+  la voce. Il campo tokenization assente equivale a dynamic; greedy
+  seleziona il metodo Longest match. L'editor conserva il metodo scelto.
   Il salvataggio non forza un riavvio. Senza il file vengono usati
-  lista vuota, bias 1,5 e greedy. Il vecchio formato non viene importato.
+  lista vuota, bias 1,5 e dynamic. Il vecchio formato non viene importato.
 
 config\kroko.json
   {

@@ -11,14 +11,14 @@ import (
 )
 
 func TestHotWordsValidation(t *testing.T) {
-	if got := DefaultHotWords(); got.Text != "" || got.Boost != 1.5 || got.Tokenization != "greedy" || got.Validate() != nil {
+	if got := DefaultHotWords(); got.Text != "" || got.Boost != 1.5 || got.Tokenization != "dynamic" || got.Validate() != nil {
 		t.Fatalf("unexpected defaults: %+v", got)
 	}
 	for _, method := range []string{"", "greedy", "dynamic"} {
 		words := HotWords{Boost: 1.5, Tokenization: method}
 		want := method
 		if want == "" {
-			want = "greedy"
+			want = "dynamic"
 		}
 		if words.Validate() != nil || words.EffectiveTokenization() != want {
 			t.Errorf("unexpected tokenization for %q: %q", method, words.EffectiveTokenization())
@@ -201,7 +201,7 @@ func TestCompileHotWordsGreedyAndDynamicChooseDifferentPaths(t *testing.T) {
 			words := HotWords{Text: "abcdefgh", Boost: 2.5, Tokenization: method}
 			rows, generated, count := compileHotWords(words, tokens)
 			want := []string{"▁abcde f g h"}
-			if method == "dynamic" {
+			if method != "greedy" {
 				want = []string{"▁abcd efgh", "▁abc defgh", "▁ab cdefgh"}
 			}
 			if len(rows) != 1 || count != len(want) || generated != strings.Join(want, "\n")+"\n" {
@@ -219,7 +219,7 @@ func TestCompileHotWordsGreedyRestartsDynamicFallbackFromBeginning(t *testing.T)
 	if path, ok := segmentHotWordGreedy("abcd", tokens, true); ok || path != (tokenPath{}) {
 		t.Fatalf("greedy returned an incomplete path: %+v, %v", path, ok)
 	}
-	rows, generated, count := compileHotWords(HotWords{Text: "abcd\nabce", Boost: 1.5}, tokens)
+	rows, generated, count := compileHotWords(HotWords{Text: "abcd\nabce", Boost: 1.5, Tokenization: "greedy"}, tokens)
 	want := []string{"▁ab cd", "▁a bcd", "▁ abcd"}
 	if len(rows) != 2 || count != len(want) || generated != strings.Join(want, "\n")+"\n" {
 		t.Fatalf("unexpected fallback output: %+v, %q, %d", rows, generated, count)
@@ -242,7 +242,7 @@ func TestGreedyHotWordsUnicodeAndWordBoundaries(t *testing.T) {
 		{"without boundary marker", map[string]int{"Caffè": 1, "Caff": 2, "è": 3, "NewYork": 4, "New": 5, "York": 6}, "Caffè NewYork"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			words := HotWords{Text: " \tCaffe\u0300  New\tYork \n", Boost: 1.5}
+			words := HotWords{Text: " \tCaffe\u0300  New\tYork \n", Boost: 1.5, Tokenization: "greedy"}
 			for range 10 {
 				rows, generated, count := compileHotWords(words, test.tokens)
 				if count != 1 || len(rows) != 1 || rows[0].Tokenization != "greedy" || rows[0].Error != "" || generated != test.want+"\n" {
@@ -251,7 +251,7 @@ func TestGreedyHotWordsUnicodeAndWordBoundaries(t *testing.T) {
 			}
 		})
 	}
-	rows, generated, count := compileHotWords(HotWords{Text: "DIT\ndit", Boost: 1.5}, map[string]int{"▁DIT": 1})
+	rows, generated, count := compileHotWords(HotWords{Text: "DIT\ndit", Boost: 1.5, Tokenization: "greedy"}, map[string]int{"▁DIT": 1})
 	if len(rows) != 2 || count != 1 || generated != "▁DIT\n" || rows[1].Error == "" || rows[1].Tokenization != "dynamic-fallback" {
 		t.Fatalf("greedy changed the phrase case: %+v, %q", rows, generated)
 	}
@@ -269,7 +269,7 @@ func TestPrepareHotWordsAndDecoderConfirmation(t *testing.T) {
 	status := HotWordsStatus{Mode: "off"}
 	args, report, count, cleanup := prepareHotWords(base, HotWords{Text: list, Boost: 2.5}, tokens, true, &status)
 	defer cleanup()
-	if status.Error != "" || status.Tokenization != "greedy" || count != 2 || len(status.Entries) != 2 {
+	if status.Error != "" || status.Tokenization != "dynamic" || count != 2 || len(status.Entries) != 2 {
 		t.Fatalf("hotwords were not prepared: %+v, %d", status, count)
 	}
 	for _, want := range []string{"--hotwords-score=2.5", "--decoding-method=modified_beam_search", "--modeling-unit=tokens"} {

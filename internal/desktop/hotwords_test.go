@@ -17,7 +17,7 @@ func TestHotWordsPortableFilesAndEmptyList(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(initial, kroko.DefaultHotWords()) {
 		t.Fatalf("unexpected defaults: %+v, %v", initial, err)
 	}
-	want := kroko.HotWords{Text: "Università di Bologna\nDIT", Boost: 2.5, Tokenization: "greedy"}
+	want := kroko.HotWords{Text: "Università di Bologna\nDIT", Boost: 2.5, Tokenization: "dynamic"}
 	state, err := service.Save(kroko.HotWords{Text: "\ufeffUniversità di Bologna\r\nDIT\r\n", Boost: 2.5})
 	if err != nil || state.Active || state.Pending {
 		t.Fatalf("saving started a recognition session: %+v, %v", state, err)
@@ -31,7 +31,7 @@ func TestHotWordsPortableFilesAndEmptyList(t *testing.T) {
 		t.Fatal(err)
 	}
 	var saved map[string]any
-	if err := json.Unmarshal(settings, &saved); err != nil || len(saved) != 3 || saved["boost"] != 2.5 || saved["tokenization"] != "greedy" || !reflect.DeepEqual(saved["entries"], []any{map[string]any{"text": "Università di Bologna"}, map[string]any{"text": "DIT"}}) {
+	if err := json.Unmarshal(settings, &saved); err != nil || len(saved) != 3 || saved["boost"] != 2.5 || saved["tokenization"] != "dynamic" || !reflect.DeepEqual(saved["entries"], []any{map[string]any{"text": "Università di Bologna"}, map[string]any{"text": "DIT"}}) {
 		t.Fatalf("settings should contain the global bias and tokenization: %s, %v", settings, err)
 	}
 	want.Text = ""
@@ -268,19 +268,19 @@ func TestHotWordsWhitespaceDoesNotRequireRestart(t *testing.T) {
 	}
 }
 
-func TestHotWordsOmittedTokenizationUsesGreedy(t *testing.T) {
+func TestHotWordsOmittedTokenizationUsesDynamic(t *testing.T) {
 	service := &HotWordsService{store: portable.New(t.TempDir())}
 	if err := service.store.WriteFile("hotwords.json", []byte(`{"boost":2,"entries":[]}`)); err != nil {
 		t.Fatal(err)
 	}
 	words, err := service.Load()
-	if err != nil || words.Boost != 2 || words.Tokenization != "greedy" {
-		t.Fatalf("legacy settings did not select greedy: %+v, %v", words, err)
+	if err != nil || words.Boost != 2 || words.Tokenization != "dynamic" {
+		t.Fatalf("omitted method did not select dynamic: %+v, %v", words, err)
 	}
 	// An omitted method and an explicit default are the same active configuration.
 	service.begin("64", kroko.HotWords{Boost: 2})
 	state, err := service.Save(words)
-	if err != nil || state.Pending || state.Status.Tokenization != "greedy" {
+	if err != nil || state.Pending || state.Status.Tokenization != "dynamic" {
 		t.Fatalf("writing the default required a needless restart: %+v, %v", state, err)
 	}
 }
