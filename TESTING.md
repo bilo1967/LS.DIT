@@ -69,6 +69,11 @@ Ripetere su reti differenti e, dove necessario, con TURN. Il PIN è un identific
 
 Per i problemi di trascrizione confrontare i segmenti grezzi in `debug/kroko-final-segments.txt` con gli eventi `asr-final` e `outgoing` del JSONL. Gli snapshot `outgoing` sono cumulativi per protocollo: la loro dimensione non indica una duplicazione nel registro visibile.
 
+## Parametri avanzati Kroko
+
+- Senza `config/parameters.json` verificare batch 1 e warm-up 5. Con un file contenente `{"--warm-up":0}` verificare il solo override del warm-up e confrontare il tempo di avvio e la latenza del primo risultato sullo stesso PC e modello.
+- Provare un’opzione aggiuntiva come `--num-threads`, salvare il Setup e riavviare il riconoscimento: il file deve restare invariato. Un JSON non valido o un argomento riservato come `--port` deve produrre un errore senza avviare Kroko. Ripristinare il file e verificare la ripartenza.
+
 ## Comandi operativi
 
 1. Con un dizionario iniziale verificare le tre associazioni `%CLS%`, `%PAUSE%`, `%RESUME%`. Ripetere con il vecchio dizionario originale e con uno personalizzato: solo il primo deve ricevere automaticamente le nuove voci.

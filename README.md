@@ -69,6 +69,7 @@ Le configurazioni iniziali vengono create in `config/` accanto all'eseguibile; i
 | `config/voice-commands.json` | Espressioni pronunciate, sostituzioni e comandi operativi |
 | `config/hotwords.json` | Lista delle hotword, bias globale e specifici, metodo di tokenizzazione |
 | `config/kroko.json` | Modello e soglie di fine segmento |
+| `config/parameters.json` | Opzioni facoltative del runtime, lette al prossimo avvio; default batch 1 e warm-up 5 |
 | `config/kroko-pro.key` | Chiave Pro, se inserita dall'utente |
 
 Le impostazioni predefinite usano PeerJS su `0.peerjs.com:443`, TLS, due server STUN Google e nessun TURN. Per reti restrittive può servire un server TURN configurato nel Setup. La libreria PeerJS 1.5.5 viene caricata da jsDelivr; collegamento e caricamento dell'interfaccia richiedono quindi accesso ai servizi di rete. Il download iniziale dei modelli richiede accesso a Hugging Face o al server Kroko.

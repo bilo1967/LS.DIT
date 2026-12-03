@@ -22,6 +22,8 @@ All'avvio del riconoscimento l'applicazione legge la configurazione, rende dispo
 
 Il browser acquisisce il microfono dell'Interprete e invia PCM16 mono a 16 kHz tramite Wails. Il backend converte i campioni in float32 per Kroko e restituisce eventi `ready`, `interim` e `final`. Il testo finale conserva gli spazi prodotti dal motore, necessari per ricomporre parole e comandi vocali divisi fra segmenti.
 
+Per il singolo flusso locale LS.DIT imposta `--max-batch-size=1` e `--warm-up=5`. Il warm-up esegue inferenze preliminari su feature sintetiche prima di accettare il riconoscimento, non secondi di audio. Il file opzionale `config/parameters.json` permette di modificare questi valori e sperimentare altri argomenti del runtime al successivo avvio; vedere [configuration.md](configuration.md).
+
 Le soglie di endpoint sono condivise tra Community e Pro e provengono da `config/kroko.json`. Il cambio di modello o soglia ha effetto all'avvio successivo del riconoscimento.
 
 ## Vocabolario e hotword

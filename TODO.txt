@@ -13,8 +13,8 @@ Attività aperte
   distinguere l'istante di ricezione da eventuali tempi di produzione;
   definire formato audio, timeline testuale, esportazione, start/stop,
   gestione delle interruzioni e informativa sulla registrazione.
-  Valutare il décalage confrontando l'audio originale trascritto con
-  timestamp e i sottotitoli sulla timeline comune. Il ritardo osservato
+  La stima del décalage sarà svolta da un'applicazione separata, non
+  da LS.DIT, usando l'audio e i sottotitoli sulla timeline comune. Il ritardo osservato
   comprende anche inferenza ASR, finalizzazione, rete e ricezione: non
   equivale automaticamente al solo décalage dell'Interprete. In modalità
   esterna arriva video, non testo: valutare separatamente il salvataggio.
@@ -50,6 +50,10 @@ Attività aperte
 
 Cambiamenti significativi
 -------------------------
+
+- Parametri avanzati Kroko ripristinati in config/parameters.json;
+  default max-batch-size=1, warm-up=5, override facoltativi riletti
+  all’avvio del riconoscimento, argomenti interni riservati.
 
 - Comandi vocali operativi %CLS%, %PAUSE%, %RESUME%: pulizia, sospensione
   e ripresa senza interrompere Kroko. Azioni consumate prima delle

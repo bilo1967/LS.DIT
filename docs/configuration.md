@@ -142,7 +142,22 @@ Nella scheda **Hotwords**, **+ Aggiungi** inserisce una riga; **INVIO** nel test
 
 Il salvataggio non interrompe un riconoscimento attivo. Le nuove hotword e i bias entrano in uso al prossimo **Avvia riconoscimento**, anche quando si è cambiato modello. **Sospendi invio** non ricarica il decoder. **Stato modello** distingue le impostazioni salvate in attesa dal report del processo attivo o dell'ultimo avvio; mostra vocabolario, bias di ogni voce, voci disattivate, sequenze generate, parole non rappresentabili e conferma del caricamento. L'estrazione del vocabolario e il report richiedono l'avvio del modello: il solo salvataggio non scarica o avvia Kroko.
 
-Non è prevista una configurazione separata tramite `kroko-pro/parameters.json`: gli argomenti del runtime sono costruiti dall'applicazione. Dettagli su cache, tokenizzazione e decoder in [kroko.md](kroko.md).
+## Parametri avanzati del runtime: parameters.json
+
+Il file facoltativo `config/parameters.json` permette di sperimentare opzioni CLI senza ricompilare. Anche in assenza del file, LS.DIT usa:
+
+```json
+{
+  "--max-batch-size": 1,
+  "--warm-up": 5
+}
+```
+
+Le opzioni presenti sostituiscono i rispettivi default, quelle assenti li conservano. Sono ammessi valori JSON numerici, booleani o stringhe, con nomi canonici CLI in minuscolo e trattini. Ogni opzione diventa un argomento `--nome=valore`, senza shell. Il warm-up ammette interi da 0 a 99; il batch size interi positivi. Il file viene letto a ogni avvio del riconoscimento e non è modificato dal Setup.
+
+Non sono sovrascrivibili le opzioni gestite dall'applicazione: modello, licenza, porta, indirizzi di ascolto, configurazioni CLI secondarie, formato audio, segmentazione, decoder e gestione delle hotword, esportazione dei token e stampa degli argomenti. Un JSON non valido o un'opzione riservata impedisce l'avvio e produce un errore, senza modificare il file. Le altre opzioni sono demandate alla validazione del runtime e non tutte le combinazioni sono necessariamente compatibili. Il file storico sotto `kroko-pro/` non viene letto.
+
+Dettagli su cache, tokenizzazione e decoder in [kroko.md](kroko.md).
 
 ## Log e diagnostica facoltativi
 

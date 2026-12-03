@@ -65,6 +65,10 @@ func StartProcess(ctx context.Context, base string, model Model, cfg Config, key
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
+	parameters, err := runtimeParameterArgs(base)
+	if err != nil {
+		return nil, err
+	}
 	words := DefaultHotWords()
 	if len(hotWords) > 1 {
 		return nil, errors.New("expected one hotword configuration")
@@ -116,6 +120,7 @@ func StartProcess(ctx context.Context, base string, model Model, cfg Config, key
 	_ = listener.Close()
 	args := []string{fmt.Sprintf("--port=%d", port), "--model=" + model.Path(base)}
 	args = append(args, endpointArgs(cfg)...)
+	args = append(args, parameters...)
 	if model.Pro {
 		args = append(args, "--key="+key, "--print-args=false")
 	}
@@ -161,7 +166,7 @@ func StartProcess(ctx context.Context, base string, model Model, cfg Config, key
 			if err := ctx.Err(); err != nil {
 				return nil, err
 			}
-			return nil, errors.New("Kroko exited while loading the model. Check the model, runtime and Pro key.")
+			return nil, errors.New("Kroko exited while loading the model. Check the model, runtime, parameters.json and Pro key.")
 		case <-waitCtx.Done():
 			process.Close()
 			return nil, fmt.Errorf("waiting for Kroko: %w", waitCtx.Err())

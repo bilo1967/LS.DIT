@@ -40,7 +40,7 @@ I servizi Wails separano le responsabilità:
 - `KrokoDiagnosticsService`: copia dei pacchetti testuali in uscita, attiva solo se esiste `debug/`.
 - `FrontendDiagnosticsService`: errori JavaScript in `debug/js-errors.log`, creando la cartella quando necessario.
 
-Le configurazioni risiedono soltanto in `config/` accanto all'eseguibile. All'avvio vengono inizializzati i file di base mancanti; il file unico `hotwords.json` viene creato al primo salvataggio. Le scritture passano per un file temporaneo. Le modifiche alle preferenze condividono la sincronizzazione necessaria a conservare i valori aggiornati dalla finestra di proiezione. Il [riferimento della configurazione](configuration.md) descrive file e campi.
+Le configurazioni risiedono soltanto in `config/` accanto all'eseguibile. All'avvio vengono inizializzati i file di base mancanti; il file unico `hotwords.json` viene creato al primo salvataggio. Il file opzionale `parameters.json` viene letto dal loader Kroko a ogni avvio del processo; il Setup non lo riscrive. Le scritture passano per un file temporaneo. Le modifiche alle preferenze condividono la sincronizzazione necessaria a conservare i valori aggiornati dalla finestra di proiezione. Il [riferimento della configurazione](configuration.md) descrive file e campi.
 
 La finestra principale e quella di proiezione comunicano tramite eventi Wails con prefisso `sadit:projection:`. La proiezione viene nascosta e riutilizzata durante la sessione. `projection.js` gestisce la visibilità dei controlli tramite timer di inattività del puntatore (3 secondi), senza modificare il layout. La chiusura dell'applicazione notifica la controparte, salva la geometria e termina il runtime.
 

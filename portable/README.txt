@@ -206,6 +206,15 @@ config\kroko.json
   Per modificarli: interrompere il riconoscimento, salvare il file
   con numeri maggiori di zero e non superiori a 120, riavviare Kroko.
 
+config\parameters.json (facoltativo)
+  Opzioni avanzate CLI di Kroko, per esempio:
+  {"--max-batch-size":1,"--warm-up":5}
+  Questi valori sono anche i default senza file. Si possono aggiungere
+  altre opzioni con valori numerici, booleani o stringhe. Gli argomenti
+  interni (modello, porta, chiave, endpoint, hotword ecc.) sono riservati.
+  Modificare a riconoscimento fermo; il file è letto al prossimo avvio.
+  Non viene modificato dal Setup. Un file non valido impedisce l’avvio.
+
 config\kroko-pro.key
   Chiave Pro locale di 64 caratteri alfanumerici. Non è richiesta
   per Community e non deve essere distribuita con il pacchetto.
