@@ -9,3 +9,6 @@ html,body{height:100%}
 .preview-bottom{min-height:100%;display:flex;flex-direction:column;justify-content:flex-end}
 #previewText{flex:0 0 auto;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .preview-placeholder{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;padding:20px;text-align:center;color:#7a8b9b}
+
+.preview-notice{margin-top:12px;padding:8px 0;border-top:1px solid #d5bd85;color:#805600;font-size:clamp(14px,calc(var(--subtitle-size) * .65),24px);font-weight:600;line-height:1.35}
+#previewResumeHint{font-size:.85em;font-weight:400}

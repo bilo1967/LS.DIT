@@ -8,7 +8,7 @@ const asModule = source => 'data:text/javascript;base64,' + Buffer.from(source).
 // Exercise the page module with the native bridge and layout scheduling replaced.
 async function setup({ snapshot = { text: '', revision: 0 } } = {}) {
   const elements = Object.fromEntries([
-    'previewViewport', 'previewText', 'previewPlaceholder', 'previewFontDecrease', 'previewFontIncrease',
+    'previewViewport', 'previewText', 'previewPlaceholder', 'previewNotice', 'previewNoticeText', 'previewResumeHint', 'previewFontDecrease', 'previewFontIncrease',
   ].map(id => [id, {
     textContent: '', hidden: false, disabled: false, scrollTop: 0, scrollHeight: 400,
     style: { properties: {}, setProperty(name, value) { this.properties[name] = value; } },
@@ -127,4 +127,17 @@ test('new text, font changes and window resizing keep the latest lines visible a
   viewport.scrollHeight = 1700;
   ui.flushFrames();
   assert.equal(viewport.scrollTop, 1700);
+});
+
+test('pause notice is separate from the subtitle text and disappears on resume', async () => {
+  const ui = await setup({snapshot: {text: 'Prima', revision: 1}});
+  ui.deliver({text: 'Prima', revision: 2, notice: 'Sospesi', resumeHint: 'Riprendi'});
+  assert.equal(ui.elements.previewText.textContent, 'Prima');
+  assert.equal(ui.elements.previewNotice.hidden, false);
+  assert.equal(ui.elements.previewResumeHint.textContent, 'Riprendi');
+  ui.deliver({text: '', revision: 3, notice: 'Cancellati e sospesi'});
+  assert.equal(ui.elements.previewPlaceholder.hidden, true);
+  ui.deliver({text: '', revision: 4, notice: ''});
+  assert.equal(ui.elements.previewNotice.hidden, true);
+  assert.equal(ui.elements.previewPlaceholder.hidden, false);
 });

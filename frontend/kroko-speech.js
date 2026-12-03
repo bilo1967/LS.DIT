@@ -1,7 +1,7 @@
 // Kroko recognition controller: one native stream and microphone per session.
 // Subtitle snapshots are cumulative; log entries contain only the changed tail.
 import { Stream } from "/wails/runtime.js";
-import { createKrokoAssembler } from "./kroko-assembler.js";
+import { createKrokoAssembler, createOperationalParser } from "./kroko-assembler.js";
 
 // A later segment can replace the preceding command or punctuation. Logging the
 // complete snapshot in that case duplicates all earlier subtitles in the panel.
@@ -13,10 +13,12 @@ function changedTail(before, after) {
 
 // Wire recognition controls without owning the peer connection or projection.
 export function initKrokoSpeech({button, status = {textContent:""}, interim = {textContent:""}, log,
-  getCommands = () => [], onTranscript = () => {}, onInterim = () => {}, onListeningChange = () => {}}) {
+  getCommands = () => [], onTranscript = () => {}, onInterim = () => {}, onListeningChange = () => {}, onPublishingChange = () => {}, onPreview = () => {}, onClear = () => {}}) {
   let desired = false, loading = false, listening = false, hasStarted = false;
   let finalText = "", revision = 0, microphoneId = "", publishing = true;
-  let currentSession = null;
+  let currentSession = null, clearedWhilePaused = false;
+  let previewRevision = 0;
+  let afterResume = false;
   const assembler = createKrokoAssembler(getCommands);
   const decoder = new TextDecoder();
   const isCurrent = session => desired && currentSession === session;
@@ -30,24 +32,47 @@ export function initKrokoSpeech({button, status = {textContent:""}, interim = {t
     button.setAttribute?.("aria-busy", String(loading));
   };
   const clearPartial = () => { interim.textContent = ""; onInterim(""); };
-  const emit = () => onTranscript({type:"transcript", revision:++revision, final:finalText});
+  const previewSnapshot = () => ({final:finalText, revision:previewRevision,
+    notice: publishing ? "" : (clearedWhilePaused ? "Hai cancellato lo schermo ma i sottotitoli sono ancora sospesi." : "Hai sospeso l’invio dei sottotitoli."),
+    resumeHint: publishing ? "" : resumeHint()});
+  function resumeHint() {
+    const triggers = getCommands().filter(item => item.r === "%RESUME%" && item.t.trim()).map(item => "«" + item.t.trim() + "»");
+    return (triggers.length ? "Pronuncia " + triggers.join(" oppure ") + " oppure premi" : "Premi") + " il pulsante Riprendi invio.";
+  }
+  function preview() { previewRevision++; onPreview(previewSnapshot()); }
+  const emit = () => { onTranscript({type:"transcript", revision:++revision, final:finalText}); preview(); };
 
   // Clearing preserves revision order so the remote projection accepts it.
-  function clear() {
+  function clear(resetParser = true) {
+    if (resetParser) parser.reset();
     assembler.reset();
     finalText = "";
+    afterResume = false;
+    clearedWhilePaused = !publishing;
     clearPartial();
     emit();
+    onClear(revision);
   }
 
   // Suspended results remain visible locally and never enter subtitle history.
-  function setPublishing(enabled) { publishing = !!enabled; }
+  function setPublishing(enabled, resetParser = true) {
+    enabled = !!enabled;
+    if (enabled === publishing) return;
+    if (resetParser) parser.reset();
+    if (!enabled) assembler.seal();
+    publishing = enabled;
+    afterResume = enabled;
+    clearedWhilePaused = false;
+    onPublishingChange(publishing);
+    preview();
+  }
 
   // Detach the session before closing resources: late callbacks belong to it,
   // even if the user has already started another microphone/model session.
   function stop() {
     const wasActive = desired;
     const session = currentSession;
+    parser.reset();
     currentSession = null;
     desired = loading = false;
     if (listening) { listening = false; onListeningChange(false); }
@@ -63,20 +88,32 @@ export function initKrokoSpeech({button, status = {textContent:""}, interim = {t
   }
 
   // Publish corrected snapshots, but never replay the unchanged history in log.
-  function commit(text) {
-    const raw = String(text ?? "");
+  function commitText(text) {
+    let raw = String(text ?? "");
     if (!raw) return;
     if (!publishing) {
       log(raw, "", "transcript");
       return;
     }
     const before = finalText;
+    if (afterResume && raw.trim()) {
+      // Do not join the first resumed word to the last word before the pause.
+      if (before && !/\s$/u.test(before) && /^[\p{L}\p{N}]/u.test(raw)) raw = " " + raw;
+      afterResume = false;
+    }
     finalText = assembler.push(raw);
     if (finalText === before) return;
     const difference = changedTail(before, finalText);
     if (difference) log(difference, "", "transcript");
     emit();
   }
+
+  const parser = createOperationalParser(getCommands, commitText, action => {
+    log("Comando operativo " + action, "", "info");
+    if (action === "%CLS%") clear(false);
+    else if (action === "%PAUSE%") setPublishing(false, false);
+    else if (action === "%RESUME%") setPublishing(true, false);
+  });
 
   // Acquire hardware only after the server is ready; check ownership after each
   // asynchronous operation so a canceled startup cannot capture into a new one.
@@ -161,7 +198,7 @@ export function initKrokoSpeech({button, status = {textContent:""}, interim = {t
         if (!isCurrent(session) || !packet || typeof packet !== "object") return;
         if (packet.type === "error") { log("Kroko: " + packet.message, "", "error"); stop(); return; }
         if (packet.type === "download") { showProgress(packet); return; }
-        if (packet.type === "final") { commit(packet.tokenText ?? packet.text); clearPartial(); return; }
+        if (packet.type === "final") { parser.push(packet.tokenText ?? packet.text); clearPartial(); return; }
         if (packet.type === "interim") { interim.textContent = packet.text; onInterim(packet.text); return; }
         if (packet.type !== "ready" || !loading) return;
         loading = false;
@@ -193,5 +230,5 @@ export function initKrokoSpeech({button, status = {textContent:""}, interim = {t
   show();
   status.textContent = "Pronto · Kroko italiano (locale)";
   return {start, stop, clear, setPublishing, setMicrophoneId, supported:true,
-    get active() { return desired; }, snapshot:() => ({final:finalText, revision})};
+    get active() { return desired; }, previewSnapshot, snapshot:() => ({final:finalText, revision})};
 }

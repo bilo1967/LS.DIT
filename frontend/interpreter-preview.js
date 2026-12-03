@@ -4,6 +4,9 @@ import { callService } from "./backend.js";
 const viewport = document.getElementById("previewViewport");
 const transcript = document.getElementById("previewText");
 const placeholder = document.getElementById("previewPlaceholder");
+const notice = document.getElementById("previewNotice");
+const noticeText = document.getElementById("previewNoticeText");
+const resumeHint = document.getElementById("previewResumeHint");
 const decrease = document.getElementById("previewFontDecrease");
 const increase = document.getElementById("previewFontIncrease");
 let lastRevision = -1;
@@ -26,7 +29,10 @@ function render(snapshot) {
   lastRevision = snapshot.revision;
   // Snapshots include retroactive corrections and explicit empty clears.
   transcript.textContent = snapshot.text;
-  placeholder.hidden = snapshot.text.length > 0;
+  notice.hidden = !snapshot.notice;
+  noticeText.textContent = String(snapshot.notice || "");
+  resumeHint.textContent = String(snapshot.resumeHint || "");
+  placeholder.hidden = snapshot.text.length > 0 || !notice.hidden;
   showLatestLines();
 }
 

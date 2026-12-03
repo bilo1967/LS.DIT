@@ -8,8 +8,8 @@ import (
 
 func TestDITTafonoDefaultVoiceCommands(t *testing.T) {
 	commands := defaultVoiceCommands()
-	if len(commands) != 22 {
-		t.Fatalf("expected 22 DIT.tafono commands, got %d", len(commands))
+	if len(commands) != 25 {
+		t.Fatalf("expected 25 default commands, got %d", len(commands))
 	}
 	if commands[0].Trigger != "a capo" || commands[0].Replacement != "\n" {
 		t.Fatal("first command does not preserve newline")
@@ -68,5 +68,22 @@ func TestVoiceCommandEmptyListAndWhitespaceRoundTrip(t *testing.T) {
 	got, err := commands.Load()
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("replacement whitespace changed: %#v, %v", got, err)
+	}
+}
+
+func TestUpgradeUntouchedVoiceCommands(t *testing.T) {
+	config := newTestConfig(t)
+	service := &VoiceCommandsService{store: config.store}
+	defaults := defaultVoiceCommands()
+	if err := service.Save(defaults[:len(defaults)-3]); err != nil {
+		t.Fatal(err)
+	}
+	got, err := service.Load()
+	if err != nil || !reflect.DeepEqual(got, defaults) {
+		t.Fatalf("untouched dictionary not upgraded: %v, %v", got, err)
+	}
+	var saved []VoiceCommand
+	if err := config.store.ReadJSON("voice-commands.json", &saved); err != nil || !reflect.DeepEqual(saved, defaults) {
+		t.Fatalf("upgrade not saved: %v, %v", saved, err)
 	}
 }

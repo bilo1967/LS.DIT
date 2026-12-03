@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/bilo1967/LS.DIT/internal/portable"
@@ -32,6 +33,7 @@ func defaultVoiceCommands() []VoiceCommand {
 		{"sbarretta", " / "}, {"sbarretta inversa", " \\ "},
 		{"segno più", " + "}, {"a commerciale", "@"},
 		{"e commerciale", "&"}, {"puntini di sospensione", "…"},
+		{"pulisci sottotitoli", "%CLS%"}, {"sospendi invio", "%PAUSE%"}, {"riprendi invio", "%RESUME%"},
 	}
 }
 
@@ -80,6 +82,15 @@ func (s *VoiceCommandsService) Load() ([]VoiceCommand, error) {
 		return nil, err
 	}
 	upgradeLegacyQuoteCommands(items)
+	// Upgrade only the untouched original dictionary. Custom dictionaries,
+	// including intentionally empty lists, remain under the user\'s control.
+	defaults := defaultVoiceCommands()
+	if slices.Equal(items, defaults[:len(defaults)-3]) {
+		if err := s.Save(defaults); err != nil {
+			return nil, err
+		}
+		return defaults, nil
+	}
 	return items, nil
 }
 

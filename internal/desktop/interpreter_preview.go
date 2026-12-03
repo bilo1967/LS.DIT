@@ -9,8 +9,10 @@ import (
 
 // InterpreterPreviewState carries the latest local subtitle snapshot unchanged.
 type InterpreterPreviewState struct {
-	Text     string `json:"text"`
-	Revision uint64 `json:"revision"`
+	Text       string `json:"text"`
+	Revision   uint64 `json:"revision"`
+	Notice     string `json:"notice"`
+	ResumeHint string `json:"resumeHint"`
 }
 
 // InterpreterPreviewService owns an independent reading window for the interpreter.

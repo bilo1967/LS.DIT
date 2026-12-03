@@ -20,7 +20,7 @@ function keywordPattern(commands) {
 // An explicit command outranks one adjacent native punctuation character,
 // either before or after it. Keep the complete command until this is decidable.
 export function krokoReplaceCommands(raw, commands) {
-  const rules=normalizeVoiceCommands(commands).filter(({t})=>t.trim());
+  const rules=normalizeVoiceCommands(commands).filter(({t,r})=>t.trim() && !isOperationalCommand(r));
   const regex=keywordPattern(rules);
   const source=normalizeKrokoEllipsis(raw);
   if(!regex) return source;
@@ -55,16 +55,69 @@ function reviewKrokoText(text) {
 // native text when later segments supply punctuation or finish a voice command:
 // the Room already replaces the previous subtitle snapshot by revision number.
 export function createKrokoAssembler(getCommands=()=>[]) {
-  let rawText="";
+  let rawText="", sealed="";
   let rendered="";
   return {
     push(raw) {
       // Token spacing is significant: never trim or insert separators here.
       rawText+=String(raw??"");
-      rendered=reviewKrokoText(krokoReplaceCommands(rawText,getCommands()));
+      rendered=reviewKrokoText(sealed+krokoReplaceCommands(rawText,getCommands()));
       return rendered;
     },
-    reset(){rawText="";rendered="";},
+    seal(){sealed=rendered;rawText="";},
+    reset(){rawText="";sealed="";rendered="";},
     get text(){return rendered;}
   };
+}
+
+
+// Operational actions are consumed once, separately from cumulative formatting.
+export function isOperationalCommand(value) {
+  return ["%CLS%", "%PAUSE%", "%RESUME%"].includes(value);
+}
+
+// Keep only the uncommitted suffix that could complete an operational command.
+// This parser runs even while publication is suspended.
+export function createOperationalParser(getCommands, onText, onAction) {
+  let pending = "", suppressPunctuation = false;
+  function feed(raw) {
+    pending += String(raw ?? "");
+    const rules = normalizeVoiceCommands(getCommands())
+      .filter(({t,r})=>t.trim() && isOperationalCommand(r))
+      .map(({t,r})=>({t:t.trim(),r}));
+    const regex = keywordPattern(rules);
+    while (pending) {
+      if (suppressPunctuation) {
+        if (!pending.trim()) return;
+        pending = pending.replace(/^[ \t]*[.,;:!?…]/u, "");
+        suppressPunctuation = false;
+      }
+      const match = regex?.exec(pending);
+      if (regex) regex.lastIndex = 0;
+      if (match) {
+        const rule = rules.find(({t})=>t.toLocaleLowerCase("it-IT") === match[0].toLocaleLowerCase("it-IT"));
+        const before = pending.slice(0, match.index);
+        pending = pending.slice(match.index + match[0].length);
+        if (rule.r !== "%CLS%") onText(before);
+        onAction(rule.r);
+        suppressPunctuation = true;
+        continue;
+      }
+      const lower = pending.toLocaleLowerCase("it-IT");
+      let hold = pending.length;
+      for (let i=0; i<pending.length; i++) {
+        if (i && /[\p{L}\p{N}]/u.test(pending[i-1])) continue;
+        const suffix = lower.slice(i).trimEnd();
+        if (suffix && rules.some(({t})=>t.toLocaleLowerCase("it-IT").startsWith(suffix))) {
+          hold = i;
+          break;
+        }
+      }
+      const text = pending.slice(0, hold);
+      pending = pending.slice(hold);
+      if (text) onText(text);
+      break;
+    }
+  }
+  return {push:feed, reset(){pending="";suppressPunctuation=false;}};
 }

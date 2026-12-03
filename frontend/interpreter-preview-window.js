@@ -22,6 +22,7 @@ export function initInterpreterPreview({ button, getSnapshot, failure }) {
   function sync(snapshot) {
     return callService("InterpreterPreviewService", "Update", {
       text: snapshot.final, revision: snapshot.revision,
+      ...(snapshot.notice !== undefined ? {notice: snapshot.notice, resumeHint: snapshot.resumeHint} : {}),
     });
   }
 

@@ -51,7 +51,7 @@ const projectionWindow = initProjectionWindow({
 });
 const interpreterPreview = initInterpreterPreview({
   button: $("toggleInterpreterPreview"),
-  getSnapshot: () => speech.snapshot(),
+  getSnapshot: () => speech.previewSnapshot(),
   failure: (message, error) => log(message, error.message, "error"),
 });
 
@@ -874,9 +874,18 @@ const speech = initKrokoSpeech({
     updateTransmissionIndicator();
   },
   onTranscript: payload => {
-    // Clear and corrections also reach the local reader while sending is suspended.
-    void interpreterPreview.update(payload);
     if (!subtitleTransmissionSuspended) sendSubtitlePacket(payload);
+  },
+  onPreview: snapshot => { void interpreterPreview.update(snapshot); },
+  onClear: revision => {
+    sendSubtitlePacket({type:"subtitle-clear",revision});
+    log("Sottotitoli cancellati.");
+  },
+  onPublishingChange: publishing => {
+    subtitleTransmissionSuspended = !publishing;
+    updateSubtitleTransmissionButton();
+    sendSubtitleState();
+    log(publishing ? "Invio sottotitoli ripreso." : "Invio sottotitoli sospeso; riconoscimento ancora attivo.");
   },
   onInterim: logInterim,
 });
@@ -952,19 +961,10 @@ $("startIntegrated").onclick = () => busy && peer ? confirmDisconnect() : startI
 $("clearSubtitles").onclick = () => {
   if (role !== "interpreter" || sessionMode !== "integrated") return;
   speech.clear();
-  const revision = speech.snapshot().revision;
-  sendSubtitlePacket({type:"subtitle-clear",revision});
-  log("Sottotitoli cancellati.");
 };
 $("suspendSubtitles").onclick = () => {
   if (role !== "interpreter" || sessionMode !== "integrated") return;
-  subtitleTransmissionSuspended = !subtitleTransmissionSuspended;
-  speech.setPublishing(!subtitleTransmissionSuspended);
-  updateSubtitleTransmissionButton();
-  sendSubtitleState();
-  log(subtitleTransmissionSuspended
-    ? "Invio sottotitoli sospeso; riconoscimento ancora attivo."
-    : "Invio sottotitoli ripreso.");
+  speech.setPublishing(subtitleTransmissionSuspended);
 };
 updateSubtitleTransmissionButton();
 $("joinRoom").onclick = () => busy && peer ? confirmDisconnect() : joinRoom();

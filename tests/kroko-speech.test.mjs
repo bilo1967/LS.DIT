@@ -15,7 +15,7 @@ const source = readFileSync(new URL("../frontend/kroko-speech.js",import.meta.ur
 const {initKrokoSpeech} = await import(asModule(source));
 
 function makeRecognizer(commands=[],onListeningChange=()=>{}) {
- const messages=[];
+ const messages=[], previews=[], publishing=[], clears=[];
  const lines=[];
  const streams=[];
  globalThis.__mockKrokoStream = ()=>{
@@ -26,12 +26,13 @@ function makeRecognizer(commands=[],onListeningChange=()=>{}) {
  const ui={button:{textContent:"",onclick:null},status:{textContent:""},interim:{textContent:""}};
  const speech=initKrokoSpeech({
   ...ui, getCommands:()=>commands, onListeningChange, log: (...args)=>lines.push(args),
-  onTranscript: packet=>messages.push(packet)
+  onTranscript: packet=>messages.push(packet), onPreview: packet=>previews.push(packet),
+  onPublishingChange: value=>publishing.push(value), onClear: revision=>clears.push(revision)
  });
  const receive=(type,text,extra={})=>streams.at(-1).onmessage({
   data:new TextEncoder().encode(JSON.stringify({type,text,...extra}))
  });
- return {speech,receive,messages,lines,ui,streams};
+ return {speech,receive,messages,lines,ui,streams,previews,publishing,clears};
 }
 
 test("Kroko keeps recognition alive while subtitle transmission is suspended", async()=>{
@@ -282,4 +283,45 @@ test("rejection from a canceled microphone request cannot stop its replacement",
   if(descriptor) Object.defineProperty(globalThis,"navigator",descriptor);
   else delete globalThis.navigator;
  }
+});
+
+const operations=[{t:"pulisci sottotitoli",r:"%CLS%"},{t:"sospendi invio",r:"%PAUSE%"},{t:"riprendi invio",r:"%RESUME%"}];
+test("operational commands are consumed in order, even while paused",async()=>{
+ const r=makeRecognizer(operations);
+ await r.speech.start();
+ r.receive("final","prima sospendi invio. segreto riprendi invio, dopo");
+ assert.equal(r.speech.snapshot().final,"Prima dopo");
+ assert.deepEqual(r.publishing,[false,true]);
+ assert.equal(r.previews.at(-1).notice,"");
+ r.receive("final"," sospendi invio");
+ r.receive("final"," pulisci sottotitoli. riservato");
+ assert.equal(r.speech.snapshot().final,"");
+ assert.match(r.previews.at(-1).notice,/ancora sospesi/);
+ r.receive("final"," riprendi invio nuovo");
+ assert.equal(r.speech.snapshot().final,"Nuovo");
+ assert.equal(r.clears.length,1);
+ r.speech.stop();
+});
+test("split operational prefixes stay out of captions and interim results cannot execute",async()=>{
+ const r=makeRecognizer(operations);
+ await r.speech.start();
+ r.receive("interim","pulisci sottotitoli");
+ assert.equal(r.clears.length,0);
+ r.receive("final","prima sospendi");
+ assert.equal(r.speech.snapshot().final,"Prima ");
+ r.receive("final"," invio riservato");
+ assert.deepEqual(r.publishing,[false]);
+ r.receive("final"," riprendi");
+ r.receive("final"," invio dopo");
+ assert.equal(r.speech.snapshot().final,"Prima dopo");
+ r.speech.stop();
+});
+
+test("a normal voice command cannot span a pause boundary",async()=>{
+ const r=makeRecognizer([...operations,{t:"a capo",r:"\n"}]);
+ await r.speech.start();
+ r.receive("final","prima a sospendi invio");
+ r.receive("final"," riservato riprendi invio capo dopo");
+ assert.equal(r.speech.snapshot().final,"Prima a capo dopo");
+ r.speech.stop();
 });
