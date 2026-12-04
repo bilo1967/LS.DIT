@@ -1,0 +1,477 @@
+LS.DIT - Implementazione hotwords Kroko
+=======================================
+Report tecnico per il backport in DIT.tafono
+4 dicembre 2026
+
+Riferimento sorgenti: bilo1967/LS.DIT
+Commit: b970482d2c9b02d562d385cf63298eb893c19df8
+https://github.com/bilo1967/LS.DIT/tree/b970482d2c9b02d562d385cf63298eb893c19df8
+
+Scopo: trasferire il comportamento attuale delle hotword, non la logica
+di sottotitolazione di LS.DIT. Questo report descrive il sorgente
+effettivo e propone confini per il riuso; non implementa il backport
+né presuppone che le API di DIT.tafono coincidano.
+
+1. RUNTIME E PREREQUISITI
+------------------------
+
+Community e Pro usano il medesimo server Windows x64:
+kroko-pro/kroko-onnx-online-websocket-server.exe.
+
+La build LS.DIT importa il runtime dalla prerelease di DIT.tafono:
+https://github.com/bilo1967/DIT.tafono/releases/tag/kroko-pro-1.12.9-hotwords-724f9d99a9f6
+
+Archivio: Kroko-Pro-Windows-runtime-1.12.9-hotwords.tar.gz
+SHA256: 7d559f58cc9073d791cd4850aa608411c30acdafc26c5b23c968b355306ab6fd
+
+Patch di riferimento:
+https://github.com/bilo1967/DIT.tafono/blob/f1fb6dd165bfc2bdf2d512ef2e70b774e00c6a1c/scripts/kroko-hotwords.patch
+
+Base upstream Kroko: f572b3b9494bef692142e05f3e1f0120845109b5.
+Il runtime deve supportare --export-tokens, --modeling-unit=tokens
+e --hotwords-report-file. Non occorre Python o SentencePiece.
+Non confondere il runtime con il modello .data: quest'ultimo viene
+scaricato separatamente. La chiave Pro va passata solo ai modelli Pro
+e non deve comparire nei log. --print-args=false evita la stampa degli
+argomenti, ma non nasconde la chiave dalla command line del processo.
+
+2. MAPPA DEI SORGENTI
+--------------------
+
+internal/kroko/hotwords.go
+  Tipi, validazione, due tokenizer, compilatore, file temporanei,
+  verifica del report. Quasi autonomo: unica dipendenza esterna
+  golang.org/x/text/unicode/norm; metodo su *Process da separare.
+
+internal/kroko/vocabulary.go
+  Estrazione Community, esportazione Pro, parser token, cache.
+  Dipende anche da Model, Model.Path(base), Model.Pro, model.checksum
+  e hideConsole(*exec.Cmd), non da Wails.
+
+internal/kroko/process.go
+  Avvio del runtime, interrogazione --help, integrazione vocabolario e
+  hotword, verifica report, ciclo di vita dei file temporanei.
+
+internal/desktop/hotwords.go
+  HotWordsService, persistenza JSON, snapshot attivo e stato pending.
+  Dipende da internal/kroko e internal/portable.Store; nessuna
+  dipendenza diretta da Wails nel file.
+
+internal/desktop/kroko.go
+  Integrazione con il ciclo di riconoscimento e gli errori Wails.
+internal/desktop/app.go
+  Istanzia e registra HotWordsService, lo passa a registerKrokoStream.
+internal/portable/files.go
+  Store, ConfigPath, ReadFile, SaveJSON; scrittura atomica.
+
+frontend/hotwords-editor.js
+  Editor JS quasi autonomo, ma dipende dagli ID DOM e da backend.js.
+frontend/voice-commands.js
+  Dialog condivisa, schede, salvataggio, annullamento, preferenza scheda.
+frontend/index.html e frontend/style.css
+  Markup e stili del pannello hotword.
+frontend/backend.js
+  Adattatore per le chiamate ai servizi Wails.
+
+3. CONTRATTO DATI E PERSISTENZA
+-------------------------------
+
+Un solo file: config/hotwords.json. Esempio:
+
+{
+  "boost": 1.5,
+  "tokenization": "dynamic",
+  "entries": [
+    {"text": "Universita di Bologna"},
+    {"text": "Unione Ciechi", "bias": 3},
+    {"text": "Cechi", "bias": -0.5},
+    {"text": "cechi", "bias": -0.5},
+    {"text": "DIT", "bias": 0}
+  ]
+}
+
+Il file reale e' UTF-8 e accetta accenti e altri alfabeti. Il campo
+entries deve essere un array (anche vuoto), non null. Nessuna
+migrazione dal vecchio file hotwords-list.txt: il formato a due file
+non e' piu' letto in LS.DIT. Il file manca finche' non viene salvato:
+default lista vuota, boost 1.5, tokenization dynamic. Anche il campo
+tokenization omesso usa dynamic. Una scelta esplicita greedy resta.
+
+Il DTO persistito e' diverso dal DTO usato da Go e frontend:
+
+type HotWords struct {
+    Text         string             `json:"text"`
+    Boost        float64            `json:"boost"`
+    Tokenization string             `json:"tokenization,omitempty"`
+    Biases       map[string]float64 `json:"biases,omitempty"`
+}
+
+Text contiene una frase per riga. Biases associa la frase canonica
+all'override numerico. I DTO privati hotWordsFile e hotWordsEntry
+convertono entries da/a questo formato. Bias *float64 nel DTO su disco
+distingue il valore assente da zero esplicito.
+
+NormalizeHotWordPhrase: NFC, strings.Fields, join con singolo spazio;
+NON convertire maiuscole/minuscole. Normalizzazione della lista:
+rimozione BOM, CRLF/CR -> LF, trim esterno. Override canonici, rimozione
+di quelli non piu' associati a una voce, rifiuto dei conflitti fra
+duplicati. Il loader rifiuta JSON malformato, campi sconosciuti, testo
+non UTF-8, entries assente/null, espressioni vuote o con CR/LF/NUL e
+duplicati con bias differenti (anche ereditato contro esplicito).
+Duplicati identici non vengono eliminati automaticamente.
+
+Validate() accetta solo dynamic, greedy o stringa vuota (default).
+Boost globale positivo, finito e rappresentabile in float32; il
+backend non impone il limite UI di 5. Override finiti in [-5,5],
+senza underflow nonzero a float32. Testo UTF-8 senza NUL.
+
+Save normalizza, converte nel DTO persistito, usa Store.SaveJSON
+(file temporaneo, sync, rename); non modifica il decoder in uso.
+Un errore di validazione non deve sovrascrivere il file precedente.
+
+4. SEMANTICA DEL BIAS
+---------------------
+
+Campo specifico assente: eredita il boost globale.
+Campo specifico positivo: favorisce.
+Campo specifico negativo: penalizza.
+Campo specifico zero: omette completamente la voce.
+
+L'override sostituisce il globale, non si somma al globale.
+Il runtime interpreta :0 come eredita del globale, per cui non si
+deve mai emettere una sequenza con :0 per disattivarla.
+Ogni alternativa generata per una frase con override nonzero riceve
+lo stesso suffisso " :<score>" (FormatFloat, precisione float32).
+Le voci ereditate sono emesse senza suffisso.
+Il file hotwords.txt generato e' temporaneo, non quello editabile.
+
+Il bias e' applicato dal grafo contestuale ai token, non una
+probabilita' per parola. Prefissi condivisi interagiscono: il grafo
+Kroko usa il massimo sugli archi comuni, quindi una penalita' non
+garantisce un punteggio indipendente o l'esclusione della parola.
+Un esempio pratico e' favorire Unione Ciechi e penalizzare la sola
+grafia Cechi/cechi. Il report verifica il caricamento, non l'efficacia.
+Valori elevati possono alterare parole simili o causare allucinazioni.
+
+5. VOCABOLARIO
+--------------
+
+loadModelVocabulary(ctx, model Model, base, runtime, key string)
+    (map[string]int, error)
+
+Il vocabolario appartiene al modello effettivamente avviato.
+Cache: <modello>.data.vocabulary.json, campi size, mtime (UnixNano),
+sha256, tokens (tabella testuale originale).
+
+Cache riutilizzata se dimensione e mtime coincidono, lunghezza hash
+corretta e, quando disponibile, hash atteso del catalogo coincide;
+la tabella viene comunque validata. NON ricalcola l'hash del modello
+a ogni cache hit. Alla prima estrazione calcola SHA256, controlla
+identita'/dimensione/mtime del file e checksum noto; scrive la cache
+con file temporaneo e rename. Se la scrittura fallisce restituisce
+comunque i token utilizzabili insieme a un errore (warning).
+
+Community: readCommunityTokens(io.ReadSeeker, fileSize int64).
+Il .data contiene uint32 little endian di lunghezza header, header,
+poi quattro blocchi ciascuno preceduto dalla lunghezza uint32:
+encoder, decoder, joiner, tokens. Salta i primi tre payload con Seek.
+Limiti: header 1 MiB, tabella token 16 MiB, controllo bounds del file.
+
+Pro: exportLicensedTokens(ctx, runtime, modelPath, key).
+Usa il runtime con:
+  --model=<file.data> --print-args=false --key=<chiave>
+  --export-tokens=<file temporaneo>
+Timeout 90 secondi, directory di lavoro del runtime, hideConsole,
+rimozione del file temporaneo. Il loader autorizzato esporta i token;
+non si cerca di decifrare direttamente il contenitore Pro.
+
+parseKrokoTokens(raw string) (map[string]int,error):
+tabella UTF-8 con una coppia simbolo ID per riga, ID non negativo,
+rifiuta simboli/ID duplicati, righe malformate e tabella vuota.
+
+6. TOKENIZZAZIONE
+-----------------
+
+Il .data fornisce simboli e ID, non le regole originali BPE/Unigram
+ne' i relativi punteggi. Entrambi i metodi sono approssimazioni:
+non pretendono di ricostruire il tokenizer originale.
+
+Preparazione comune: NFC, strings.Fields. Se almeno un simbolo del
+vocabolario inizia con U+2581 (metaspace), anteporlo alla frase e
+usarlo al posto degli spazi; altrimenti concatenare le parole.
+Non usare token vuoti, che iniziano con '<' o con ':'.
+':' e' riservato al bias per voce. Preservare sempre il case.
+
+DYNAMIC (default)
+segmentHotWord(phrase, tokens, wordBoundary) []tokenPath
+Programmazione dinamica a ritroso sugli offset UTF-8, ignorando
+i byte di continuazione. Per ogni offset considera tutti i simboli
+che combaciano e tutte le migliori continuazioni complete.
+Conserva fino a 3 percorsi per posizione, ordinati per:
+  1. numero di token crescente;
+  2. somma degli ID crescente;
+  3. stringa di token in ordine lessicografico.
+Restituisce fino a tre sequenze complete. Se nessuna e' possibile,
+segnala errore nella riga senza emettere una sequenza parziale.
+
+GREEDY (Longest match)
+segmentHotWordGreedy(phrase, tokens, wordBoundary) (tokenPath,bool)
+Sceglie sempre il token valido piu' lungo da sinistra a destra.
+Produce una sola sequenza se arriva alla fine. In caso di dead end
+scarta tutto e riprova la frase intera con dynamic. Il report di
+quella voce indica dynamic-fallback. Non conservare il prefisso
+greedy, non introdurre token unknown per aggirare un errore.
+
+compileHotWords(words HotWords, tokens map[string]int)
+    ([]HotWordStatus, string, int)
+Esegue i metodi precedenti, decide il bias e genera testo a righe
+con simboli separati da spazi (non ID numerici). Restituisce report
+per voce, contenuto del file, numero totale di sequenze emesse.
+Le righe disattivate hanno Disabled=true e nessuna sequenza.
+Le righe non rappresentabili hanno Error e nessuna sequenza.
+
+7. INTEGRAZIONE CON IL PROCESSO
+-------------------------------
+
+StartProcess(ctx, base, model, cfg, key, hotWords ...HotWords)
+in internal/kroko/process.go.
+
+Flusso effettivo:
+- Valida configurazione, parametri runtime e hotword.
+- Verifica eseguibile; per Community azzera key.
+- readKrokoCapabilities: esegue --help con timeout 5 secondi, cerca
+  --export-tokens e --hotwords-report-file nell'output.
+- loadModelVocabulary, anche in assenza di hotword attive nella
+  versione attuale; salva eventuale errore in VocabularyWarning.
+- Status iniziale Model, Mode=off, VocabularySize.
+- prepareHotWords(tempDir, words, tokens, canReport, &status)
+  restituisce args, reportPath, expectedCount, cleanup func().
+  tempDir e' la directory del modello.
+- Se lista vuota/tutte disattivate: niente flag hotword.
+- Se vocabolario assente, nessuna sequenza valida o runtime senza
+  report: stato error, niente flag; il riconoscimento puo' comunque
+  partire senza hotword. Se solo alcune voci non sono rappresentabili,
+  carica le altre e mantiene gli errori per voce.
+- Crea directory .kroko-hotwords-* e file hotwords.txt (0600).
+- Argomenti generati:
+    --decoding-method=modified_beam_search
+    --modeling-unit=tokens
+    --hotwords-file=<file>
+    --hotwords-score=<boost>
+    --hotwords-report-file=<report.json>
+- Avvia processo con porta loopback, modello, endpoint, parametri
+  avanzati e chiave Pro se necessaria. Non usare shell.
+- Dopo il collegamento WebSocket verifica il report con
+  confirmHotWords(path,expected,&status).
+  Il JSON deve avere encoded=true e loaded uguale al conteggio
+  delle sequenze generate (non al numero di espressioni).
+  Mancante/illeggibile: unconfirmed; mismatch: error;
+  corrispondenza: loaded e Loaded valorizzato.
+- Process.HotWordsStatus() restituisce una copia indipendente,
+  incluse le slice delle sequenze.
+- cleanup elimina la directory alla fine del processo oppure in
+  caso di errore prima dell'avvio; il processo e' atteso/reaped.
+
+config/parameters.json consente opzioni CLI sperimentali, default
+--max-batch-size=1 e --warm-up=5. In LS.DIT gli argomenti interni
+(modello, chiave, porta, endpoint, decoding-method, modeling-unit,
+hotwords-*, export-*, ecc.) non sono sovrascrivibili da tale file.
+Preservare questa protezione nell'integrazione con il loader.
+
+8. STATO APPLICATIVO E BINDING
+------------------------------
+
+HotWordsService:
+  Load() (kroko.HotWords,error)
+  Save(words kroko.HotWords) (HotWordsState,error)
+  Status() (HotWordsState,error)
+
+HotWordsState: active bool, pending bool, status HotWordsStatus.
+
+HotWordsStatus JSON:
+  model, vocabularySize, vocabularyWarning (opzionale),
+  mode, tokenization, entries (opzionale), loaded, error (opzionale).
+Mode: inactive, starting, off, loaded, error, unconfirmed.
+Ogni entry: line, phrase, score, disabled, tokenization, sequences,
+error; disabled/sequences/error sono omessi se vuoti.
+
+Ciclo: Load -> begin(model,words) -> avvio processo ->
+ready(process.HotWordsStatus()) -> end().
+failed(model,err) registra errori di startup.
+begin cattura lo snapshot anche durante download, clona la mappa
+Biases. pending = active && !sameHotWords(saved,current).
+Il confronto normalizza gli spazi e il metodo omesso, confronta
+lista, boost, metodo, mappa bias. Status rilegge il file salvato.
+end disattiva active e conserva l'ultimo report (starting diventa
+inactive). Tutto protetto da mutex; copie difensive di slice/mappe.
+Save non riavvia il riconoscimento. La nuova lista si applica al
+prossimo avvio esplicito. La pausa di pubblicazione di LS.DIT non
+riguarda le hotword; DIT.tafono deve applicare il proprio ciclo di
+vita senza copiare la logica di trasmissione dei sottotitoli.
+
+9. EDITOR FRONTEND
+------------------
+
+initHotWords({dialog}) restituisce {open,close,show,read,save}.
+Usa callService("HotWordsService", method, ...args).
+Contratto dati Go/JS: {text,boost,tokenization,biases?}; NON invia
+direttamente il DTO persistito entries.
+
+ID necessari:
+  hotWordsRows, hotWordsBoost, hotWordsBoostValue, hotWordsDetails,
+  hotWordsPanel, hotWordsNotice, hotWordsEmpty, clearHotWords,
+  addHotWord, hotWordsStatus, hotWordsRowBiasHelp.
+
+Slider 0.1..5, passo 0.1, default 1.5; ogni riga ha testo, bias
+numerico facoltativo -5..5 (step any) e pulsante Elimina.
+Vuoto eredita il globale, zero disattiva. Enter su riga compilata
+aggiunge nuova riga in coda e focalizza il testo senza submit.
+Ignora autorepeat e composizione IME; righe vuote senza bias non
+vengono salvate. Rinomina mantiene l'override nella stessa riga;
+cancellazione rimuove anche l'override. Annulla scarta il draft.
+Le espressioni sono confrontate NFC/whitespace, case-sensitive.
+Il metodo non ha un selettore UI: si conserva quello caricato dal
+JSON. Label Dinamico / Longest match, fallback per singola voce.
+
+Avviso slider:
+Un valore alto da' piu' priorita' alle voci, ma rischia di modificare
+il riconoscimento di parole simili o determinare allucinazioni.
+
+open rilegge il file, read valida draft, save invoca il backend,
+close invalida le richieste pendenti. Status aggiorna il report
+ogni 1500 ms soltanto se dialog, pannello e details sono visibili;
+evita richieste sovrapposte e risposte obsolete tramite generation.
+Distingue draft non salvato, saved pending, report attivo/ultimo avvio.
+Usa textContent per dati utente e diagnostica.
+
+In LS.DIT voice-commands.js possiede la dialog a due schede,
+chiama open/read/save/close/show e salva la preferenza dell'ultima
+scheda interpreter.voiceEditorTab. Il salvataggio congiunto non e'
+una transazione fra i due file: segnala se il dizionario e' stato
+salvato ma le hotword no. Non trasferire necessariamente questo
+contenitore UI: adattarlo alla dialog e alle preferenze di DIT.tafono.
+L'editor contiene gia' label per diversi nomi modello .data; il
+catalogo reale resta responsabilita' dell'applicazione ospite.
+
+10. RIUSO E MODULARIZZAZIONE PROPOSTA
+------------------------------------
+
+Il codice e' gia' suddiviso bene ma NON e' ancora un modulo Go
+autonomo condivisibile direttamente. I package internal/ sono
+visibili solo all'interno del relativo albero Go; DIT.tafono non
+puo' importare LS.DIT/internal/kroko come libreria.
+
+Proposta per una libreria hotwords indipendente (nomi API indicativi,
+non implementati):
+  hotwords/
+    config.go       Tipi e validazione, normalizzazione e confronto.
+    codec.go        Decode/Encode del JSON entries (io.Reader/Writer
+                    o []byte), indipendenti dallo Store portatile.
+    tokenize.go     DP, greedy, compilazione, report per voce.
+    vocabulary.go   Lettura Community, parser, cache per modello.
+    prepare.go      File di sessione, argomenti, report, cleanup.
+    state.go        Opzionale: snapshot attivo e pending.
+    *_test.go       Test portati da LS.DIT.
+
+Estrarre per primo il nucleo hotwords.go:
+- Spostare HotWords, HotWordStatus, HotWordsStatus, tokenizer,
+  compileHotWords, prepareHotWords, confirmHotWords.
+- Il metodo (*Process).HotWordsStatus resta nell'applicazione
+  oppure delega a una funzione CloneStatus della libreria.
+- Rendere pubbliche solo le API che servono al chiamante, per
+  esempio Compile, Prepare, Confirm, DefaultConfig, NormalizePhrase.
+- Mantenere invariato il comportamento degli algoritmi durante
+  l'estrazione: eventuali ottimizzazioni saranno commit separati.
+- Go di LS.DIT: 1.26.0; golang.org/x/text v0.42.0. Il nucleo
+  usa slices e min; lo stato usa maps. Verificare compatibilita'
+  con la versione Go scelta dall'applicazione ospite.
+
+Per vocabulary.go, rimuovere l'accoppiamento a Model e al catalogo:
+passare un descrittore con Path, Pro, ExpectedSHA256. Per l'export
+Pro iniettare una funzione ExportTokens(ctx,path) che usa il runtime
+e la chiave dell'ospite; in alternativa condividere un adattatore
+Kroko con hideConsole specifico per piattaforma. Non mettere chiavi
+nel DTO delle hotword o nella cache. Il parser e la lettura Community
+sono gia' funzioni indipendenti.
+
+La persistenza e lo stato in internal/desktop/hotwords.go possono
+essere condivisi dopo aver sostituito portable.Store con funzioni
+di lettura/scrittura o una piccola interfaccia. Tenere il binding
+Wails e la creazione del servizio nel progetto ospite.
+
+Frontend: condividere hotwords-editor.js, con adattatore invoke
+iniettato invece di import rigido da backend.js; eventualmente
+parametrizzare gli elementi DOM e le label modello. Riutilizzare
+markup/stili del pannello, non tutta la dialog di LS.DIT.
+
+Possibili modalita' di distribuzione:
+A. Backport rapido: portare i file e i test in un package dedicato
+   interno di DIT.tafono, minimizzando le modifiche.
+B. Riuso stabile: creare un repository/modulo Go condiviso, con
+   versioni fissate nei due go.mod; entrambe le app dipendono
+   dalla libreria, nessuna dipende dall'altra applicazione.
+La B e' preferibile se si prevedono ulteriori evoluzioni comuni,
+ma non e' indispensabile per il primo backport.
+
+11. TEST DA TRASFERIRE
+-----------------------
+
+internal/kroko/hotwords_test.go:
+  validazione, NFC, case, ordine deterministico, greedy vs dynamic,
+  fallback intera frase, sequenze non rappresentabili, bias firmati,
+  zero e tutte le alternative, preparazione/report, snapshot difensivi.
+
+internal/kroko/vocabulary_test.go:
+  cache Community, cancellazione e tabelle corrotte.
+
+internal/desktop/hotwords_test.go:
+  formato JSON unico, roundtrip zero/negativi, default dynamic,
+  rollback, validazione, pending, cambiamenti durante avvio, copie.
+
+tests/hotwords-editor.test.mjs:
+  draft, salvataggio/annullamento, Enter, bias, errori, diagnostica,
+  polling e risposta obsoleta. Adattare mock dei binding/DOM.
+
+internal/kroko/runtime_test.go:
+  TestCommunityRuntime e TestCommunityHotWordsRuntime.
+  Il secondo usa Giuseppe, Unione Ciechi (+2), Cechi (-0.5),
+  cechi (0), entrambi i tokenizer, verifica report e stream audio.
+  La CI Windows imposta LSDIT_KROKO_SMOKE alla cartella portatile.
+  Comando:
+    go test ./internal/kroko -count=1 -timeout 10m -run '^(TestCommunityRuntime|TestCommunityHotWordsRuntime)$' -v
+
+Questi smoke test verificano caricamento e protocollo, non la
+qualita' del parlato. Per Pro serve una prova con chiave valida;
+per i bias e la tokenizzazione confrontare lo stesso audio con
+gli stessi modelli e configurazioni. Il feedback preliminare
+dell'utilizzatore favorisce dynamic e suggerisce che il bias negativo
+sia utile, ma non costituisce una misura controllata.
+
+12. LIMITI E CRITERI DI ACCETTAZIONE DEL BACKPORT
+------------------------------------------------
+
+- Non modificare la logica di dettatura, hotkey, input nel sistema
+  operativo, comandi vocali o gestione audio per introdurre le hotword.
+- Stesso JSON e stesse regole di bias, stessa tokenizzazione e report.
+- Runtime con estensioni verificate, cache per modello e licenza Pro.
+- Lista vuota / tutte disattivate: nessun argomento hotword.
+- Le modifiche salvate non interrompono la dettatura in corso;
+  sono applicate alla successiva creazione del decoder.
+- Nessuna perdita di override zero, nessun token parziale.
+- Test unitari e smoke reali prima di distribuire.
+- Definire nel progetto destinatario come gestire eventuali vecchie
+  configurazioni: LS.DIT non migra il formato a due file.
+
+Punti noti da non confondere con funzionalita' gia' implementate:
+- Non si dispone del tokenizer originale; ranking per ID euristico.
+- Il report non prova il valore effettivo del bias ne' l'accuratezza.
+- Il vocabolario viene attualmente caricato anche a lista vuota:
+  si puo' ottimizzare in futuro, valutando l'impatto sul report.
+- Il codice Go non e' ancora stato estratto in un modulo esterno.
+- Il file su disco e il DTO del bridge sono intenzionalmente diversi.
+- Non e' stato svolto un confronto delle API di DIT.tafono ne'
+  modificato il suo repository in questo intervento.
+
+Fonti integrative nel medesimo commit:
+docs/configuration.md, docs/kroko.md, docs/architecture.md,
+TESTING.md, portable/README.txt, .github/workflows/windows-prototype.yml.
