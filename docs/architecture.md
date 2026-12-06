@@ -8,7 +8,7 @@ LS.DIT è un'applicazione Go/Wails con frontend JavaScript incorporato nell'eseg
 | --- | --- |
 | `main.go` | Punto di ingresso, risorse frontend incorporate e numero build |
 | `internal/desktop/` | Avvio Wails, servizi esposti al frontend, configurazione portatile, finestre, log e adattatore dello stream audio |
-| `internal/kroko/` | Catalogo e verifica dei modelli, download, vocabolario e hotword, processo locale e protocollo WebSocket |
+| [`dit-asrlib/kroko`](https://github.com/bilo1967/dit-asrlib/tree/b60c26c2144f27d12725c59240eaf5442b650215/kroko) | Catalogo e verifica dei modelli, download, vocabolario e hotword, processo locale e protocollo WebSocket |
 | `internal/portable/` | Percorsi relativi all’eseguibile e lettura/scrittura condivisa dei file di configurazione |
 | `frontend/` | Interfaccia, collegamenti PeerJS/WebRTC, acquisizione audio, sottotitoli e proiezione |
 | `tests/` | Test JavaScript eseguiti con Node |
@@ -17,7 +17,7 @@ LS.DIT è un'applicazione Go/Wails con frontend JavaScript incorporato nell'eseg
 | `docs/` | Documentazione tecnica corrente |
 | `.github/workflows/` | Verifiche, build e preparazione del runtime e della distribuzione |
 
-I test Go sono accanto al modulo che verificano. Il pacchetto `internal/kroko` non dipende da Wails: l'adattatore desktop gli fornisce lo stream e i callback diagnostici. Questo permette di verificare download e protocollo senza avviare una finestra.
+I test Go sono accanto al modulo che verificano. Il pacchetto condiviso `dit-asrlib/kroko` non dipende da Wails: l'adattatore desktop gli fornisce lo stream e i callback diagnostici. Questo permette di verificare download e protocollo senza avviare una finestra.
 
 ## Moduli frontend
 
@@ -88,7 +88,7 @@ Il registro operativo riporta aggiunte e correzioni locali. Il JSONL diagnostico
 
 ## Build e verifiche
 
-Il workflow Windows genera i binding Wails nominativi, verifica Go e JavaScript, incorpora le risorse `winres` e compila `LS.DIT.exe`. Importa il runtime Kroko con supporto hotword dalla prerelease fissata di DIT.tafono, verifica il checksum incorporato nel workflow ed esegue smoke test con il modello Community reale, anche sul report del decoder. Il runtime rimane limitato a `127.0.0.1`. Il modello usato dai test viene rimosso prima di preparare il pacchetto: i pesi restano download al primo uso.
+Il workflow Windows genera i binding Wails nominativi, verifica Go e JavaScript, incorpora le risorse `winres` e compila `LS.DIT.exe`. Importa il runtime Kroko con supporto hotword dalla prerelease fissata di dit-asrlib, verifica il checksum incorporato nel workflow ed esegue smoke test con il modello Community reale, anche sul report del decoder. Il runtime rimane limitato a `127.0.0.1`. Il modello usato dai test viene rimosso prima di preparare il pacchetto: i pesi restano download al primo uso.
 
 La versione visibile nella finestra usa il numero di esecuzione della CI; le risorse Windows contengono la stessa versione in quattro componenti, autore, compagnia e copyright.
 

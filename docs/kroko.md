@@ -1,5 +1,7 @@
 # Kroko: modelli e runtime locale
 
+Il backend Go proviene da [dit-asrlib](https://github.com/bilo1967/dit-asrlib), fissato al commit `b60c26c2144f27d12725c59240eaf5442b650215`. LS.DIT usa le API desktop `StartProcess` e `RunAudio`; configurazione, editor e assemblaggio del testo rimangono applicativi. I default della libreria includono batch 1, warm-up 5 e 4 thread, modificabili in `config/parameters.json`.
+
 LS.DIT usa un unico loader `.data` e un unico server WebSocket locale per i modelli Community e Pro. Nel Setup sono disponibili i modelli italiani Community 64-L, Community 128-L e Pro 32-L. Il modello predefinito è Community 64-L.
 
 ## Download e cache
@@ -50,7 +52,7 @@ La chiave è salvata in chiaro e viene passata al server tramite l'argomento `--
 
 ## Build del runtime
 
-Il [workflow applicativo](../.github/workflows/windows-prototype.yml) importa il runtime Windows x64 già compilato dalla prerelease DIT.tafono [`kroko-pro-1.12.9-hotwords-724f9d99a9f6`](https://github.com/bilo1967/DIT.tafono/releases/tag/kroko-pro-1.12.9-hotwords-724f9d99a9f6). L'archivio `Kroko-Pro-Windows-runtime-1.12.9-hotwords.tar.gz` è verificato contro questo SHA-256 fissato nel workflow:
+Il [workflow applicativo](../.github/workflows/windows-prototype.yml) importa il runtime Windows x64 già compilato dalla prerelease dit-asrlib [`kroko-pro-1.12.9-hotwords-724f9d99a9f6`](https://github.com/bilo1967/dit-asrlib/releases/tag/kroko-pro-1.12.9-hotwords-724f9d99a9f6). L'archivio `Kroko-Pro-Windows-runtime-1.12.9-hotwords.tar.gz` è verificato contro questo SHA-256 fissato nel workflow:
 
 ```text
 7d559f58cc9073d791cd4850aa608411c30acdafc26c5b23c968b355306ab6fd

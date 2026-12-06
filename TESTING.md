@@ -14,6 +14,7 @@ go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
 & "$(go env GOPATH)\bin\wails3.exe" generate bindings -names
 node --test
 go test ./...
+go test github.com/bilo1967/dit-asrlib/kroko
 go vet ./...
 go install github.com/tc-hib/go-winres@v0.3.3
 & "$(go env GOPATH)\bin\go-winres.exe" make --arch amd64
@@ -21,26 +22,26 @@ New-Item -ItemType Directory -Force dist | Out-Null
 go build -tags production -trimpath -ldflags="-s -w -H=windowsgui" -o dist/LS.DIT.exe .
 ```
 
-La CI controlla anche che formattazione e file delle dipendenze siano aggiornati, esegue il race detector su `internal/kroko` e `internal/portable`, e verifica versione, compagnia e copyright nell’eseguibile prodotto.
+La CI controlla anche che formattazione e file delle dipendenze siano aggiornati, esegue il race detector su `github.com/bilo1967/dit-asrlib/kroko` e `internal/portable`, e verifica versione, compagnia e copyright nell’eseguibile prodotto.
 
 La generazione delle risorse usa `winres/winres.json` e le icone nelle diverse risoluzioni presenti in `winres/`. Per eseguire il riconoscimento occorre anche il runtime nella cartella `dist/kroko-pro/`: il [workflow Windows](.github/workflows/windows-prototype.yml) ne gestisce download, verifica SHA-256 e inclusione nel pacchetto. Scaricare l'artefatto **LS.DIT-Windows-amd64** da una sua esecuzione riuscita è il percorso completo per ottenere la distribuzione portatile.
 
 | Area | Verifica automatica |
 | --- | --- |
 | `internal/desktop/` | Configurazione, comandi vocali, salvataggio e stato delle hotword, diagnostica |
-| `internal/kroko/` | Configurazione del motore, modelli, vocabolario, Greedy e fallback sull'intera frase, metodo Dynamic, downloader e protocollo audio; cancellazione normale distinta dagli errori di trasporto anche durante l'avvio |
+| `dit-asrlib/kroko` (dipendenza fissata) | Configurazione del motore, modelli, vocabolario, Greedy e fallback sull'intera frase, metodo Dynamic, downloader e protocollo audio; cancellazione normale distinta dagli errori di trasporto anche durante l'avvio |
 | `internal/portable/` | Percorsi portatili e lettura/scrittura dei file |
 | `tests/` | Assemblaggio sottotitoli, log, ciclo del riconoscitore, editor comandi vocali/hotword, lettura locale dell'Interprete e proiezione |
 
 I test unitari senza dispositivi non dimostrano il funzionamento di microfoni, WebView2 e reti reali. Dopo l'estrazione del runtime, la CI esegue anche `TestCommunityRuntime` e `TestCommunityHotWordsRuntime` con il modello Community reale. Per ripeterli su Windows con un pacchetto portatile preparato:
 
 ```powershell
-$env:LSDIT_KROKO_SMOKE = 'C:\percorso\LS.DIT'
-go test ./internal/kroko -count=1 -timeout 10m -run '^(TestCommunityRuntime|TestCommunityHotWordsRuntime)$' -v
-Remove-Item Env:LSDIT_KROKO_SMOKE
+$env:DIT_ASRLIB_KROKO_SMOKE = 'C:\percorso\LS.DIT'
+go test github.com/bilo1967/dit-asrlib/kroko -count=1 -timeout 10m -run '^(TestCommunityRuntime|TestCommunityHotWordsRuntime)$' -v
+Remove-Item Env:DIT_ASRLIB_KROKO_SMOKE
 ```
 
-Richiedono Windows e il runtime hotword; scaricano il modello Community se assente. Controllano avvio senza chiave, scambio audio/terminazione, cache del vocabolario, sequenze generate e conferma del decoder. Nelle due esecuzioni Greedy/Dynamic lo smoke include `Giuseppe` con bias ereditato, `Unione Ciechi` con +2, `Cechi` con −0,5 e `cechi` con zero (omessa dal decoder). Non misurano la qualità della trascrizione parlata. In CI il modello e la cache dei test vengono rimossi da `dist/` prima dell'upload; il pacchetto resta senza pesi. Questi test vengono saltati quando `LSDIT_KROKO_SMOKE` non è impostata.
+Richiedono Windows e il runtime hotword; scaricano il modello Community se assente. Controllano avvio senza chiave, scambio audio/terminazione, cache del vocabolario, sequenze generate e conferma del decoder. Nelle due esecuzioni Greedy/Dynamic lo smoke include `Giuseppe` con bias ereditato, `Unione Ciechi` con +2, `Cechi` con −0,5 e `cechi` con zero (omessa dal decoder). Non misurano la qualità della trascrizione parlata. In CI il modello e la cache dei test vengono rimossi da `dist/` prima dell'upload; il pacchetto resta senza pesi. Questi test vengono saltati quando `DIT_ASRLIB_KROKO_SMOKE` non è impostata.
 
 ## Sessione su due postazioni
 

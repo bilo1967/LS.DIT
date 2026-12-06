@@ -10,7 +10,7 @@ import (
 	"sync"
 	"unicode/utf8"
 
-	"github.com/bilo1967/LS.DIT/internal/kroko"
+	"github.com/bilo1967/dit-asrlib/kroko"
 	"github.com/bilo1967/LS.DIT/internal/portable"
 )
 

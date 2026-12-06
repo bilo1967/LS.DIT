@@ -7,7 +7,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/bilo1967/LS.DIT/internal/kroko"
+	"github.com/bilo1967/dit-asrlib/kroko"
 	"github.com/bilo1967/LS.DIT/internal/portable"
 )
 
