@@ -13,7 +13,7 @@ const {initSettings} = await import(asModule(readFileSync(new URL("../frontend/s
 const tick = () => new Promise(resolve => setImmediate(resolve));
 
 async function setup({save = async () => {}, chooseDevice = async () => {},
-  role = "room", setInterpreterMicrophone = async () => {}} = {}) {
+  role = "room", setInterpreterMicrophone = async () => {}, active = false, log = () => {}} = {}) {
   const elements = {};
   globalThis.document = {getElementById:id => elements[id] ||= {
     value:"", children:[], listeners:{}, textContent:"", closed:false,
@@ -32,7 +32,7 @@ async function setup({save = async () => {}, chooseDevice = async () => {},
   };
   const controller = await initSettings({
     setSignaling() {}, setPreferences() {}, getRole:() => role, chooseDevice,
-    setInterpreterMicrophone, isKrokoActive:() => false, log() {}
+    setInterpreterMicrophone, isKrokoActive:() => active, log
   });
   return {controller, elements, preferences, calls};
 }
@@ -165,4 +165,15 @@ test("rollback failures remain visible without committing the failed preference"
   assert.equal(ui.preferences.room.inputDeviceId, "old");
   assert.equal(ui.elements.settingsDialog.closed, false);
   assert.match(ui.elements.settingsError.textContent, /disk unavailable.*ripristino.*old microphone unavailable/);
+});
+
+test("changing model together with a live microphone still requires explicit restart",async()=>{
+ const messages=[];
+ const ui=await setup({role:"interpreter",active:true,log:message=>messages.push(message)});
+ dialogValues("","new");
+ document.getElementById("settingsKrokoModel").value="128";
+ await submit(ui);
+ assert.equal(ui.elements.settingsDialog.closed,true);
+ assert(messages.some(message=>message.includes("interrompere e riavviare")));
+ assert.equal(ui.preferences.interpreter.microphoneId,"new");
 });

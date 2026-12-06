@@ -19,7 +19,7 @@ function makeRecognizer(commands=[],onListeningChange=()=>{}) {
  const lines=[];
  const streams=[];
  globalThis.__mockKrokoStream = ()=>{
-  const stream={close(){},onmessage:null};
+  const stream={closed:false,close(){this.closed=true},onmessage:null};
   streams.push(stream);
   return stream;
  };
@@ -324,4 +324,170 @@ test("a normal voice command cannot span a pause boundary",async()=>{
  r.receive("final"," riservato riprendi invio capo dopo");
  assert.equal(r.speech.snapshot().final,"Prima a capo dopo");
  r.speech.stop();
+});
+
+/* Simulate source nodes and asynchronous hardware acquisition on a live graph. */
+function mockCapture() {
+ const descriptors = new Map(["navigator","AudioContext","AudioWorkletNode"].map(key=>[key,Object.getOwnPropertyDescriptor(globalThis,key)]));
+ const captures=[], sources=[], contexts=[], worklets=[];
+ let acquire = async id => {
+  const track={stopped:0,stop(){this.stopped++}};
+  const stream={id,track,getTracks:()=>[track]};
+  captures.push(stream);
+  return stream;
+ };
+ const node=()=>({target:null,connect(target){this.target=target;return target},disconnect(){this.target=null}});
+ Object.defineProperty(globalThis,"navigator",{configurable:true,value:{mediaDevices:{
+  getUserMedia:options=>acquire(options.audio.deviceId?.exact || "")
+ }}});
+ globalThis.AudioContext=class {
+  constructor(){contexts.push(this)}
+  audioWorklet={addModule:async()=>{}};
+  destination=node();
+  createGain(){return {...node(),gain:{value:1}}}
+  createMediaStreamSource(stream){
+   const source={...node(),stream};
+   sources.push(source);
+   return source;
+  }
+  async resume(){}
+  async close(){this.closed=true}
+ };
+ globalThis.AudioWorkletNode=class {
+  constructor(){Object.assign(this,node());worklets.push(this)}
+  port={onmessage:null};
+ };
+ return {captures,sources,contexts,worklets,
+  get acquire(){return acquire},set acquire(fn){acquire=fn},
+  restore(){for(const [key,descriptor] of descriptors) {
+   if(descriptor) Object.defineProperty(globalThis,key,descriptor); else delete globalThis[key];
+  }}
+ };
+}
+
+test("live microphone change keeps the decoder, audio graph, transcript and pause state",async()=>{
+ const hw=mockCapture();
+ try {
+  const events=[];
+  const r=makeRecognizer(operations,value=>events.push(value));
+  await r.speech.setMicrophoneId("old");
+  await r.speech.start();
+  await r.receive("ready","");
+  await r.receive("final","prima sospendi invio");
+  const snapshot=r.speech.snapshot();
+  const preview=r.speech.previewSnapshot();
+  await r.speech.setMicrophoneId("new");
+  assert.equal(r.streams.length,1);
+  assert.equal(r.streams[0].closed,false);
+  assert.equal(hw.contexts.length,1);
+  assert.equal(hw.worklets.length,1);
+  assert.equal(hw.sources[0].target,null);
+  assert.equal(hw.sources[1].target,hw.worklets[0]);
+  assert.equal(hw.captures[0].track.stopped,1);
+  assert.equal(hw.captures[1].track.stopped,0);
+  assert.deepEqual(events,[true]);
+  assert.deepEqual(r.speech.snapshot(),snapshot);
+  assert.deepEqual(r.speech.previewSnapshot(),preview);
+  await r.receive("final"," riservato riprendi invio dopo");
+  assert.equal(r.speech.snapshot().final,"Prima dopo");
+  r.speech.stop();
+  assert.equal(hw.captures[1].track.stopped,1);
+  assert.deepEqual(events,[true,false]);
+ } finally {hw.restore()}
+});
+
+test("failed replacement preserves the previous microphone and can be retried",async()=>{
+ const hw=mockCapture();
+ try {
+  const r=makeRecognizer();
+  await r.speech.start();
+  await r.receive("ready","");
+  const acquire=hw.acquire;
+  hw.acquire=async()=>{throw new Error("device unavailable")};
+  await assert.rejects(r.speech.setMicrophoneId("new"),/device unavailable/);
+  assert.equal(hw.sources[0].target,hw.worklets[0]);
+  assert.equal(hw.captures[0].track.stopped,0);
+  assert.equal(r.streams[0].closed,false);
+  hw.acquire=acquire;
+  await r.speech.setMicrophoneId("new");
+  assert.equal(hw.captures.at(-1).id,"new");
+  assert.equal(hw.captures[0].track.stopped,1);
+  r.speech.stop();
+ } finally {hw.restore()}
+});
+
+test("stop during microphone replacement releases late hardware without touching a new session",async()=>{
+ const hw=mockCapture();
+ try {
+  const r=makeRecognizer();
+  await r.speech.start();
+  await r.receive("ready","");
+  const acquire=hw.acquire;
+  let release, entered;
+  const started=new Promise(resolve=>{entered=resolve});
+  hw.acquire=async id=>{entered();await new Promise(resolve=>{release=resolve});return acquire(id)};
+  const change=r.speech.setMicrophoneId("late");
+  await started;
+  r.speech.stop();
+  hw.acquire=acquire;
+  await r.speech.start();
+  await r.receive("ready","");
+  release();
+  await assert.rejects(change,/Riconoscimento interrotto/);
+  assert.equal(r.speech.active,true);
+  assert.equal(r.streams[1].closed,false);
+  assert.equal(hw.captures.at(-1).id,"late");
+  assert.equal(hw.captures.at(-1).track.stopped,1);
+  assert.equal(hw.captures[1].id,"");
+  assert.equal(hw.captures[1].track.stopped,0);
+  r.speech.stop();
+ } finally {hw.restore()}
+});
+
+test("microphone selection during model loading does not restart the stream",async()=>{
+ const hw=mockCapture();
+ try {
+  const r=makeRecognizer();
+  await r.speech.start();
+  await r.speech.setMicrophoneId("new");
+  await r.receive("ready","");
+  assert.equal(r.streams.length,1);
+  assert.equal(hw.captures[0].id,"new");
+  r.speech.stop();
+ } finally {hw.restore()}
+});
+
+test("change during initial capture waits for startup and replaces only the source",async()=>{
+ const hw=mockCapture();
+ try {
+  const r=makeRecognizer();
+  const acquire=hw.acquire;
+  let release;
+  hw.acquire=async id=>{await new Promise(resolve=>{release=resolve});return acquire(id)};
+  await r.speech.start();
+  const activation=r.receive("ready","");
+  const change=r.speech.setMicrophoneId("new");
+  hw.acquire=acquire;
+  release();
+  await Promise.all([activation,change]);
+  assert.equal(r.streams.length,1);
+  assert.equal(hw.contexts.length,1);
+  assert.equal(hw.captures[0].track.stopped,1);
+  assert.equal(hw.captures[1].id,"new");
+  r.speech.stop();
+ } finally {hw.restore()}
+});
+
+test("concurrent device changes are applied in order without opening a new stream",async()=>{
+ const hw=mockCapture();
+ try {
+  const r=makeRecognizer();
+  await r.speech.start();
+  await r.receive("ready","");
+  await Promise.all([r.speech.setMicrophoneId("one"),r.speech.setMicrophoneId("two")]);
+  assert.deepEqual(hw.captures.map(c=>c.id),["","one","two"]);
+  assert.deepEqual(hw.captures.map(c=>c.track.stopped),[1,1,0]);
+  assert.equal(r.streams.length,1);
+  r.speech.stop();
+ } finally {hw.restore()}
 });

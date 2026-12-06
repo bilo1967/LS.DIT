@@ -62,7 +62,7 @@ Gli eventi e il prefisso peer `sadit-` sono identificatori di protocollo: restan
 
 ## Riconoscimento e sottotitoli
 
-`kroko-speech.js` controlla avvio, stop e microfono. `kroko-worklet.js` converte l'audio in PCM16 mono a 16 kHz e lo invia sullo stream Wails `kroko-audio`. Il backend converte i campioni in float32 per il WebSocket del server Kroko.
+`kroko-speech.js` controlla avvio, stop e microfono. `kroko-worklet.js` converte l'audio in PCM16 mono a 16 kHz e lo invia sullo stream Wails `kroko-audio`. Il backend converte i campioni in float32 per il WebSocket del server Kroko. Durante il riconoscimento il cambio di microfono sostituisce soltanto il MediaStreamAudioSourceNode: AudioContext, worklet, stream Wails, processo Kroko e stato del testo restano attivi. Il nuovo dispositivo viene acquisito prima di rilasciare il precedente; un errore di acquisizione lascia attivo il vecchio microfono. Modello, parametri e hotword salvati restano in attesa del successivo avvio esplicito.
 
 Il loader condivide cache, download e validazione tra Community e Pro. Il server ascolta su loopback, viene avviato per la sessione di riconoscimento e riceve `--key` solo per i modelli Pro. Percorsi e controlli sono descritti in [kroko.md](kroko.md).
 

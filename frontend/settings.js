@@ -179,7 +179,7 @@ async function saveDialog(event) {
         "; ripristino dei dispositivi audio non riuscito: " + restoreErrors.join("; "));
       throw error;
     }
-    if (app.getRole() === "interpreter" && previousModel !== chosenModel && app.isKrokoActive() && oldMicrophone === chosenMicrophone)
+    if (app.getRole() === "interpreter" && previousModel !== chosenModel && app.isKrokoActive())
       app.log("Per usare il modello che hai selezionato devi interrompere e riavviare il riconoscimento");
     $("settingsDialog").close();
     app.log("Impostazioni salvate. Le impostazioni di rete valgono dalla prossima connessione.");

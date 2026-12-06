@@ -1,4 +1,4 @@
-// Kroko recognition controller: one native stream and microphone per session.
+// Kroko recognition controller: one native stream and a replaceable microphone per session.
 // Subtitle snapshots are cumulative; log entries contain only the changed tail.
 import { Stream } from "/wails/runtime.js";
 import { createKrokoAssembler, createOperationalParser } from "./kroko-assembler.js";
@@ -80,6 +80,7 @@ export function initKrokoSpeech({button, status = {textContent:""}, interim = {t
     clearPartial();
     status.textContent = "Riconoscimento interrotto";
     if (wasActive) log("Riconoscimento interrotto", "", "recognition-stopped");
+    session?.source?.disconnect();
     session?.worklet?.disconnect();
     session?.mute?.disconnect();
     session?.audio?.close().catch(() => {});
@@ -115,17 +116,25 @@ export function initKrokoSpeech({button, status = {textContent:""}, interim = {t
     else if (action === "%RESUME%") setPublishing(true, false);
   });
 
+  // Use the same capture constraints for startup and live device replacement.
+  function captureMicrophone(id) {
+    return navigator.mediaDevices.getUserMedia({audio:{
+      ...(id ? {deviceId:{exact:id}} : {}),
+      echoCancellation:false, noiseSuppression:false, autoGainControl:false
+    }, video:false});
+  }
+
   // Acquire hardware only after the server is ready; check ownership after each
   // asynchronous operation so a canceled startup cannot capture into a new one.
+  // A change during startup waits for this promise, not for another decoder.
   async function activateMicrophone(session) {
     try {
       status.textContent = "Kroko: attivazione microfono...";
-      const microphone = await navigator.mediaDevices.getUserMedia({audio:{
-        ...(microphoneId ? {deviceId:{exact:microphoneId}} : {}),
-        echoCancellation:false, noiseSuppression:false, autoGainControl:false
-      }, video:false});
+      const id = microphoneId;
+      const microphone = await captureMicrophone(id);
       if (!isCurrent(session)) { microphone.getTracks().forEach(track => track.stop()); return; }
       session.microphone = microphone;
+      session.captureId = id;
       const audio = new AudioContext();
       session.audio = audio;
       await audio.audioWorklet.addModule("./kroko-worklet.js");
@@ -142,7 +151,8 @@ export function initKrokoSpeech({button, status = {textContent:""}, interim = {t
         if (isCurrent(session) && stream.readyState === stream.OPEN && stream.bufferedAmount < 256000)
           stream.send(event.data);
       };
-      audio.createMediaStreamSource(microphone).connect(worklet);
+      session.source = audio.createMediaStreamSource(microphone);
+      session.source.connect(worklet);
       await audio.resume();
       if (!isCurrent(session)) return;
       listening = true;
@@ -206,7 +216,8 @@ export function initKrokoSpeech({button, status = {textContent:""}, interim = {t
         log("Kroko pronto (modello " + (packet.model ?? "?") + " caricato)",
           "Caricamento modello e stream: " + (packet.loadMs ?? "?") + " ms · attesa totale: " +
           Math.round(performance.now() - session.started) + " ms", "info");
-        await activateMicrophone(session);
+        session.activation = activateMicrophone(session);
+        await session.activation;
       };
       stream.onerror = () => {
         if (isCurrent(session)) { log("Connessione con Kroko interrotta", "", "error"); stop(); }
@@ -219,12 +230,57 @@ export function initKrokoSpeech({button, status = {textContent:""}, interim = {t
     }
   }
 
-  // Device changes restart capture while preserving transcript and revision.
+  // Acquire before detaching the old source. The existing AudioContext,
+  // worklet, Wails stream and decoder survive, including pending voice commands.
+  async function replaceCapture(session, next) {
+    if (session.activation) await session.activation;
+    if (!isCurrent(session)) throw new Error("Riconoscimento interrotto durante il cambio microfono.");
+    if (!session.source) { microphoneId = next; return; }
+    if (session.captureId === next) { microphoneId = next; return; }
+    const replacement = await captureMicrophone(next);
+    if (!isCurrent(session)) {
+      replacement.getTracks().forEach(track => track.stop());
+      throw new Error("Riconoscimento interrotto durante il cambio microfono.");
+    }
+    const oldSource = session.source;
+    const oldMicrophone = session.microphone;
+    let source;
+    try {
+      source = session.audio.createMediaStreamSource(replacement);
+      // Disconnect first so the worklet never receives two microphones together.
+      oldSource.disconnect();
+      try { source.connect(session.worklet); }
+      catch (error) { oldSource.connect(session.worklet); throw error; }
+    } catch (error) {
+      source?.disconnect();
+      replacement.getTracks().forEach(track => track.stop());
+      throw error;
+    }
+    session.source = source;
+    session.microphone = replacement;
+    session.captureId = next;
+    microphoneId = next;
+    oldMicrophone.getTracks().forEach(track => track.stop());
+    log("Microfono Kroko modificato", "", "info");
+  }
+
+  // Serialize changes within the session. A pending request from an old
+  // session cannot modify a new one or the saved device selection.
   async function setMicrophoneId(id) {
     const next = String(id || "");
-    if (microphoneId === next) return;
-    microphoneId = next;
-    if (desired) { stop(); await start(); }
+    const session = currentSession;
+    if (!session || !session.activation) {
+      microphoneId = next;
+      return;
+    }
+    const task = (session.captureChange || Promise.resolve()).catch(() => {})
+      .then(() => replaceCapture(session, next));
+    session.captureChange = task;
+    try { await task; }
+    catch (error) {
+      if (isCurrent(session)) log("Cambio microfono Kroko: " + error.message, "", "error");
+      throw error;
+    }
   }
   button.onclick = () => desired ? stop() : start();
   show();
