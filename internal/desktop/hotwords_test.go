@@ -7,8 +7,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/bilo1967/dit-asrlib/kroko"
 	"github.com/bilo1967/LS.DIT/internal/portable"
+	"github.com/bilo1967/dit-asrlib/kroko"
 )
 
 func TestHotWordsPortableFilesAndEmptyList(t *testing.T) {

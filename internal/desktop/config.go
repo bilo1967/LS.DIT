@@ -7,8 +7,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/bilo1967/dit-asrlib/kroko"
 	"github.com/bilo1967/LS.DIT/internal/portable"
+	"github.com/bilo1967/dit-asrlib/kroko"
 )
 
 // ICEServer describes a STUN or TURN endpoint. TURN credentials stay local.

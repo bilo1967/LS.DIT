@@ -10,8 +10,8 @@ import (
 	"sync"
 	"unicode/utf8"
 
-	"github.com/bilo1967/dit-asrlib/kroko"
 	"github.com/bilo1967/LS.DIT/internal/portable"
+	"github.com/bilo1967/dit-asrlib/kroko"
 )
 
 // HotWordsState separates the active decoder report from settings saved for later.

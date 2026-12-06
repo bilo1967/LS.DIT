@@ -5,8 +5,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/bilo1967/dit-asrlib/kroko"
 	"github.com/bilo1967/LS.DIT/internal/portable"
+	"github.com/bilo1967/dit-asrlib/kroko"
 )
 
 // newTestConfig creates an isolated portable installation without starting Wails.
