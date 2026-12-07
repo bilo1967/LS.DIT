@@ -44,7 +44,8 @@ func Run(assets fs.FS, buildNumber string) error {
 			Handler: application.AssetFileServerFS(content),
 		},
 	})
-	registerKrokoStream(app, config, diagnostics, hotwords)
+	closeKroko := registerKrokoStream(app, config, diagnostics, hotwords)
+	defer closeKroko()
 	projection := &ProjectionService{app: app, config: config, buildNumber: buildNumber}
 	app.RegisterService(application.NewService(projection))
 	app.RegisterService(application.NewService(&InterpreterPreviewService{app: app}))

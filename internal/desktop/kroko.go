@@ -48,9 +48,10 @@ func acquireRecognition(ctx context.Context, slot chan struct{}) error {
 	}
 }
 
-// registerKrokoStream adapts Wails to the shared Community/Pro loader. Runtime
-// processes last for one recognition session; only licensed models receive a key.
-func registerKrokoStream(app *application.App, config *ConfigService, diagnostics *KrokoDiagnosticsService, hotwords *HotWordsService) {
+// registerKrokoStream adapts Wails to the shared Community/Pro loader.
+// One resident process is shared by successive, independent audio sessions.
+func registerKrokoStream(app *application.App, config *ConfigService, diagnostics *KrokoDiagnosticsService, hotwords *HotWordsService) func() {
+	resident := newResidentKroko()
 	slot := make(chan struct{}, 1)
 	client := &http.Client{Timeout: 20 * time.Minute}
 	app.HandleStream("kroko-audio", func(conn *application.StreamConn) {
@@ -89,29 +90,38 @@ func registerKrokoStream(app *application.App, config *ConfigService, diagnostic
 			report("Configurazione hotwords", err)
 			return
 		}
+		parameters, err := config.store.ReadFile("parameters.json")
+		if err != nil && !errors.Is(err, os.ErrNotExist) {
+			report("Parametri Kroko", err)
+			return
+		}
+		// Include presence as well as contents: a present empty file is invalid.
+		request := residentKrokoConfig{
+			settings: settings, modelID: model.ID, key: key, words: words,
+			parameters: string(parameters), parametersPresent: err == nil,
+		}
+		request.settings.Model = model.ID
 		hotwords.begin(model.ID, words)
 		defer hotwords.end()
 		start := time.Now()
 		progress := func(phase string, bytes int64) {
 			_ = conn.SendJSON(map[string]any{"type": "download", "phase": phase, "model": model.Label, "bytes": bytes})
 		}
-		if !model.Cached(base) {
-			progress("start", 0)
-			err = kroko.DownloadModel(conn.Context(), client, model.URL(), model.Path(base), model,
-				func(bytes, total int64) { progress("progress", bytes) })
-			if err != nil {
-				if conn.Context().Err() == nil {
-					hotwords.failed(model.ID, err)
+		// Keep the download and runtime startup inside the same serialized lease.
+		process, reused, err := resident.acquire(conn.Context(), request, func(ctx context.Context) (*kroko.Process, error) {
+			if !model.Cached(base) {
+				progress("start", 0)
+				if err := kroko.DownloadModel(ctx, client, model.URL(), model.Path(base), model,
+					func(bytes, total int64) { progress("progress", bytes) }); err != nil {
+					return nil, fmt.Errorf("download Kroko: %w", err)
 				}
-				report("Download Kroko", err)
-				return
+				progress("complete", 0)
+			} else {
+				progress("cached", 0)
 			}
-			progress("complete", 0)
-		} else {
-			progress("cached", 0)
-		}
-		progress("starting", 0)
-		process, err := kroko.StartProcess(conn.Context(), base, model, settings, key, words)
+			progress("starting", 0)
+			return kroko.StartProcess(ctx, base, model, settings, key, words)
+		})
 		if err != nil {
 			if conn.Context().Err() == nil {
 				hotwords.failed(model.ID, err)
@@ -119,7 +129,9 @@ func registerKrokoStream(app *application.App, config *ConfigService, diagnostic
 			report("Avvio Kroko", err)
 			return
 		}
-		defer process.Close()
+		if reused {
+			progress("resident", 0)
+		}
 		hotwords.ready(process.HotWordsStatus())
 		progress("connected", 0)
 		if err := kroko.RunAudio(conn, process, model, time.Since(start).Milliseconds(), kroko.Diagnostics{
@@ -127,6 +139,16 @@ func registerKrokoStream(app *application.App, config *ConfigService, diagnostic
 		}); err != nil {
 			// RunAudio has already notified the client before closing its stream.
 			log.Printf("Kroko stream: %v", err)
+			// A broken process must not be reused on the next start.
+			resident.discard()
 		}
 	})
+	return func() {
+		// Cancel immediately, then wait for the in-flight lease to release
+		// its process before returning from application shutdown.
+		resident.cancel()
+		slot <- struct{}{}
+		resident.discard()
+		<-slot
+	}
 }

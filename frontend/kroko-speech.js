@@ -176,6 +176,9 @@ export function initKrokoSpeech({button, status = {textContent:""}, interim = {t
     else if (packet.phase === "cached") {
       log("Modello Kroko " + model + " già presente sul PC", "", "info");
       status.textContent = "Modello locale disponibile";
+    } else if (packet.phase === "resident") {
+      log("Kroko: riutilizzo del modello " + model + " già caricato", "", "info");
+      status.textContent = "Modello già caricato";
     } else if (packet.phase === "starting") {
       log("Kroko: avvio motore locale...", "", "info");
       status.textContent = "Avvio Kroko...";

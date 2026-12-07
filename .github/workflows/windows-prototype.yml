@@ -96,7 +96,7 @@ jobs:
         run: |
           go test ./...
           if ($LASTEXITCODE -ne 0) { throw 'Go tests failed' }
-          go test -race github.com/bilo1967/dit-asrlib/kroko ./internal/portable
+          go test -race github.com/bilo1967/dit-asrlib/kroko ./internal/portable ./internal/desktop
           if ($LASTEXITCODE -ne 0) { throw 'Go race checks failed' }
           go vet ./...
           if ($LASTEXITCODE -ne 0) { throw 'Go vet failed' }

@@ -59,7 +59,7 @@ Ripetere su reti differenti e, dove necessario, con TURN. Il PIN è un identific
 
 ## Riconoscimento integrato e log
 
-1. Senza chiave Pro, provare Community 64-L e 128-L. Al primo avvio verificare download, messaggio di disponibilità e attivazione del microfono; al successivo, il modello deve essere riutilizzato dalla cache.
+1. Senza chiave Pro, provare Community 64-L e 128-L. Al primo avvio verificare download, messaggio di disponibilità e attivazione del microfono; al successivo stop/avvio, il modello deve restare residente (messaggio di riutilizzo, nessun warm-up); verificare un solo processo Kroko nel Task Manager. Modificare modello, hotword, soglie o parameters.json e verificare la sostituzione del processo. Chiudere LS.DIT e verificare che il processo figlio termini anche a riconoscimento fermo.
 2. Se si dispone di una chiave Pro valida, ripetere con Pro 32-L. Una chiave mancante o non valida deve produrre un errore comprensibile.
 3. Pronunciare alcune frasi, poi comandi vocali, inclusi `punto fermo`, `a capo`, `virgolette apri` e `virgolette chiudi`. Provare un comando diviso da una breve pausa: la Sala deve ricevere anche la correzione del testo già mostrato.
 4. Controllare che il registro mostri solo il segmento aggiunto o la correzione interessata, senza ristampare l'intera trascrizione. Il provvisorio deve aggiornare una sola riga e sparire alla finalizzazione.
