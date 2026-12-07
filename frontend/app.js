@@ -100,6 +100,7 @@ function sendSubtitleState() {
 // Keep the pause button and transmission indicator aligned.
 function updateSubtitleTransmissionButton() {
   const button = $("suspendSubtitles");
+  button.disabled = !recognitionListening;
   button.textContent = subtitleTransmissionSuspended ? "Riprendi invio" : "Sospendi invio";
   button.setAttribute("aria-pressed", String(subtitleTransmissionSuspended));
   updateTransmissionIndicator();
@@ -871,7 +872,7 @@ const speech = initKrokoSpeech({
   onListeningChange: running => {
     recognitionListening = running;
     sendSubtitleState();
-    updateTransmissionIndicator();
+    updateSubtitleTransmissionButton();
   },
   onTranscript: payload => {
     if (!subtitleTransmissionSuspended) sendSubtitlePacket(payload);
@@ -885,7 +886,7 @@ const speech = initKrokoSpeech({
     subtitleTransmissionSuspended = !publishing;
     updateSubtitleTransmissionButton();
     sendSubtitleState();
-    log(publishing ? "Invio sottotitoli ripreso." : "Invio sottotitoli sospeso; riconoscimento ancora attivo.");
+    if (recognitionListening) log(publishing ? "Invio sottotitoli ripreso." : "Invio sottotitoli sospeso; riconoscimento ancora attivo.");
   },
   onInterim: logInterim,
 });
@@ -900,6 +901,7 @@ void initVoiceCommands({
 $("chooseInterpreter").onclick = () => newRole("interpreter");
 $("chooseRoom").onclick = () => newRole("room");
 $("changeRole").onclick = () => {
+  if (!window.confirm("Cambiare ruolo? La sessione corrente e gli eventuali flussi audio e video verranno interrotti.")) return;
   disconnect(false);
   void interpreterPreview.hide();
   role = null;
@@ -963,7 +965,7 @@ $("clearSubtitles").onclick = () => {
   speech.clear();
 };
 $("suspendSubtitles").onclick = () => {
-  if (role !== "interpreter" || sessionMode !== "integrated") return;
+  if (role !== "interpreter" || sessionMode !== "integrated" || !recognitionListening) return;
   speech.setPublishing(subtitleTransmissionSuspended);
 };
 updateSubtitleTransmissionButton();

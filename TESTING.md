@@ -123,3 +123,8 @@ In modalità esterna, verificare leggibilità, bande nere e ridimensionamento. P
 ## Segnalazione di un problema
 
 Indicare numero build, versione di Windows, ruolo, modalità, modello, sequenza riproducibile e comportamento atteso. Aggiungere il registro copiato e, se utili, i file diagnostici dopo aver rimosso informazioni riservate. Non allegare chiavi Pro o credenziali TURN.
+
+## Controlli di sessione
+
+- Verificare che il riconoscimento integrato preceda quello esterno. Premere Cambia ruolo durante una sessione: Annulla non deve modificare collegamenti o riconoscimento; confermare deve tornare alla scelta del ruolo.
+- Sospendi invio deve essere disabilitato prima dell'attivazione del microfono e dopo lo stop. Durante l'ascolto, Riprendi invio deve avere sfondo ambra. Interrompere il riconoscimento con invio sospeso: il pulsante torna a Sospendi invio disabilitato, l'avviso nella finestra interprete scompare, il testo resta. Al nuovo avvio l'invio deve essere attivo.

@@ -491,3 +491,23 @@ test("concurrent device changes are applied in order without opening a new strea
   r.speech.stop();
  } finally {hw.restore()}
 });
+
+
+test("stopping while publication is suspended clears the notice and resumes publication on next start",async()=>{
+ const r=makeRecognizer(operations);
+ await r.speech.start();
+ await r.receive("final","prima sospendi invio");
+ await r.receive("final"," riservato");
+ const before=r.speech.snapshot();
+ assert.match(r.speech.previewSnapshot().notice,/sospeso/);
+ r.speech.stop();
+ assert.deepEqual(r.publishing,[false,true]);
+ assert.equal(r.speech.previewSnapshot().notice,"");
+ assert.equal(r.speech.previewSnapshot().resumeHint,"");
+ assert.deepEqual(r.speech.snapshot(),before);
+ await r.speech.start();
+ await r.receive("final","dopo");
+ assert.equal(r.speech.snapshot().final,"Prima dopo");
+ r.speech.stop();
+ assert.deepEqual(r.publishing,[false,true]);
+});

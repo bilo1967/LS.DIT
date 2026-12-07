@@ -76,6 +76,8 @@ export function initKrokoSpeech({button, status = {textContent:""}, interim = {t
     currentSession = null;
     desired = loading = false;
     if (listening) { listening = false; onListeningChange(false); }
+    // A stopped session must never leave the next one silently suspended.
+    setPublishing(true, false);
     show();
     clearPartial();
     status.textContent = "Riconoscimento interrotto";

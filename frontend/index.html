@@ -25,14 +25,14 @@
       <div class="primary-controls">
         <div id="interpreterControls" class="hidden">
           <div class="recognition-modes">
-            <button id="startInterpreter" class="primary" title="Le finestre ridotte a icona non compaiono nell’elenco. Ripristina la finestra da condividere prima di procedere.">Ric. vocale esterno (condividi finestra)</button>
             <button id="startIntegrated" class="primary">Riconoscimento voc. integrato</button>
+            <button id="startInterpreter" class="primary" title="Le finestre ridotte a icona non compaiono nell’elenco. Ripristina la finestra da condividere prima di procedere.">Ric. vocale esterno (condividi finestra)</button>
           </div>
           <div class="pin-display">PIN da comunicare alla sala: <strong id="pinDisplay">—</strong><button id="copyPIN" class="small-button" disabled>Copia</button><button id="changeSharing" class="small-button hidden">Cambia condivisione</button><button id="stopSharing" class="subtle hidden">Interrompi</button></div>
           <div class="speech-controls hidden" id="integratedSpeechControls">
             <button id="speechTestToggle" class="secondary" type="button" title="Avvia o interrompi il riconoscimento vocale integrato">Avvia riconoscimento</button>
             <button id="clearSubtitles" class="secondary" type="button" title="Cancella i sottotitoli visualizzati in Sala">Pulisci sottotitoli</button>
-            <button id="suspendSubtitles" class="secondary" type="button" aria-pressed="false" title="Sospende la trasmissione senza interrompere il riconoscimento">Sospendi invio</button>
+            <button id="suspendSubtitles" class="secondary" type="button" disabled aria-pressed="false" title="Sospende la trasmissione senza interrompere il riconoscimento">Sospendi invio</button>
             <button id="toggleInterpreterPreview" class="secondary interpreter-preview-toggle" type="button" aria-pressed="false" title="Mostra sottotitoli interprete" aria-label="Mostra sottotitoli interprete"><svg xmlns="http://www.w3.org/2000/svg" fill="currentColor" stroke-width="0" viewBox="0 0 256 256" width="20" height="20" aria-hidden="true"><path d="M232,64V48a16,16,0,0,0-16-16H40A16,16,0,0,0,24,48V64A16,16,0,0,0,40,80v96H32a8,8,0,0,0,0,16h88v17.38a24,24,0,1,0,16,0V192h88a8,8,0,0,0,0-16h-8V80A16,16,0,0,0,232,64ZM128,240a8,8,0,1,1,8-8A8,8,0,0,1,128,240ZM40,48H216V64H40ZM200,176H56V80H200Z"/></svg></button>
           </div>
         </div>

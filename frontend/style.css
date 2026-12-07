@@ -181,7 +181,8 @@ label{font-size:12px;font-weight:600;color:#516479}h1{font-size:24px;margin:0 0 
 .interpreter-preview-toggle[aria-pressed="true"]{background:#dff0ff;border-color:#78aed3;color:#145d91}
 .interpreter-preview-toggle[aria-pressed="true"]:hover:not(:disabled){background:#cce8ff}
 .interpreter-preview-toggle:focus-visible{outline:2px solid #176a9f;outline-offset:2px}
-#suspendSubtitles[aria-pressed="true"]{border-color:#c18b31;color:#9b6817}
+#suspendSubtitles[aria-pressed="true"]:not(:disabled){background:#f4c66a;border-color:#b78124;color:#503300;font-weight:700}
+#suspendSubtitles[aria-pressed="true"]:hover:not(:disabled){background:#edb84c}
 
 /* Kroko model loading: spinner on the recognition button until native ready. */
 #speechTestToggle.is-loading{cursor:progress;opacity:.85}
