@@ -5,7 +5,6 @@ on:
   push:
     branches:
       - main
-      - feature/dit-asrlib
     paths:
       - "*.go"
       - "internal/**"
@@ -55,22 +54,9 @@ jobs:
           go mod tidy
           if ($LASTEXITCODE -ne 0) { throw 'Go dependency resolution failed' }
           git diff --exit-code -- go.mod go.sum
-          if ($LASTEXITCODE -ne 0) {
-            if ('${{ github.ref }}' -ne 'refs/heads/feature/dit-asrlib') { throw 'Run go mod tidy and commit the dependency files' }
-            Write-Warning 'Experimental branch: dependency checksums need to be committed from the resolved files.'
-            New-Item -ItemType Directory -Force resolved-dependencies | Out-Null
-            Copy-Item go.mod,go.sum resolved-dependencies/
-            Get-Content go.mod
-            Get-Content go.sum
-          }
+          if ($LASTEXITCODE -ne 0) { throw 'Run go mod tidy and commit the dependency files' }
           go mod verify
           if ($LASTEXITCODE -ne 0) { throw 'Go dependency verification failed' }
-      - name: Upload resolved dependency files
-        if: ${{ hashFiles('resolved-dependencies/go.sum') != '' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: resolved-go-dependencies
-          path: resolved-dependencies/
       - name: Install Wails CLI and generate named bindings
         shell: pwsh
         run: |
